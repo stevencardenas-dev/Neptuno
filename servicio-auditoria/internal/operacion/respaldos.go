@@ -3,8 +3,10 @@ package operacion
 import (
 	"compress/gzip"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -16,9 +18,16 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"neptuno/auditoria/internal/bitacora"
 	"neptuno/auditoria/internal/comun"
 	"neptuno/auditoria/internal/config"
 )
+
+// La bitácora es la única prueba inalterable de una restauración (HU-082). Se inyecta
+// como interfaz para poder comprobar el evento sin levantar MySQL.
+type bitacoraService interface {
+	Registrar(ctx context.Context, evento bitacora.Evento) (bitacora.Registro, bool, error)
+}
 
 // duracionRespaldo acota lo que puede tardar una copia o una restauración. Es generoso a
 // propósito: una base grande tarda, pero un proceso colgado no puede quedarse para siempre.
@@ -37,15 +46,17 @@ type Servicio struct {
 	respaldos   config.Respaldos
 	base        config.DB
 	colector    *Colector
+	bitacora    bitacoraService
 }
 
 // NuevoServicio construye el servicio de operación.
-func NuevoServicio(repositorio *Repositorio, respaldos config.Respaldos, base config.DB) *Servicio {
+func NuevoServicio(repositorio *Repositorio, respaldos config.Respaldos, base config.DB, bit bitacoraService) *Servicio {
 	return &Servicio{
 		repositorio: repositorio,
 		respaldos:   respaldos,
 		base:        base,
 		colector:    NuevoColector(time.Hour),
+		bitacora:    bit,
 	}
 }
 
@@ -102,17 +113,21 @@ func (s *Servicio) EjecutarRespaldo(ctx context.Context, actor string) (Respaldo
 	if err != nil {
 		return Respaldo{}, err
 	}
+	manual := actor
+	return s.ejecutar(ctx, &Respaldo{IniciadoPor: &manual}, programacion)
+}
+
+// ejecutar arma el volcado, lo comprime y guarda el resultado.
+func (s *Servicio) ejecutar(ctx context.Context, respaldo *Respaldo, programacion Programacion) (Respaldo, error) {
+	bases := basesParaRespaldo(s.respaldos.Bases, s.base.Nombre,
+		programacion.IncluyeBitacora, programacion.IncluyeDocumentos)
+	if len(bases) == 0 {
+		return Respaldo{}, comun.ReglaInvalida("La programación no incluye ninguna base para respaldar.")
+	}
 	retencion := time.Duration(programacion.RetencionDias) * 24 * time.Hour
 	if retencion <= 0 {
 		retencion = 30 * 24 * time.Hour
 	}
-	manual := actor
-	return s.ejecutar(ctx, &Respaldo{IniciadoPor: &manual}, retencion)
-}
-
-// ejecutar arma el volcado, lo comprime y guarda el resultado.
-func (s *Servicio) ejecutar(ctx context.Context, respaldo *Respaldo, retencion time.Duration) (Respaldo, error) {
-	bases := s.respaldos.Bases
 	expiracion := time.Now().UTC().Add(retencion)
 	respaldo.ExpiraEn = &expiracion
 	registrado, err := s.repositorio.CrearRespaldo(ctx, *respaldo, bases)
@@ -120,7 +135,7 @@ func (s *Servicio) ejecutar(ctx context.Context, respaldo *Respaldo, retencion t
 		return Respaldo{}, err
 	}
 
-	ubicacion, tamano, checksum, fallo := s.volcar(ctx)
+	ubicacion, tamano, checksum, fallo := s.volcar(ctx, bases)
 	estado := RespaldoCompletado
 	mensaje := ""
 	if fallo != nil {
@@ -137,11 +152,34 @@ func (s *Servicio) ejecutar(ctx context.Context, respaldo *Respaldo, retencion t
 	return s.repositorio.ObtenerRespaldo(ctx, registrado.ID)
 }
 
+// basesParaRespaldo aplica los indicadores de la programación (HU-081) a las bases que
+// el servidor tiene configuradas. La base de bitácora es la de este servicio; las demás
+// bases de la lista son las de documentos, que solo entran si ese indicador está activo.
+// Los objetos de MinIO no están aquí: se respaldan con la herramienta del almacén.
+func basesParaRespaldo(configuradas []string, baseBitacora string, incluyeBitacora, incluyeDocumentos bool) []string {
+	bases := make([]string, 0, len(configuradas))
+	vistas := map[string]bool{}
+	for _, base := range configuradas {
+		if base == "" || vistas[base] {
+			continue
+		}
+		if base == baseBitacora && !incluyeBitacora {
+			continue
+		}
+		if base != baseBitacora && !incluyeDocumentos {
+			continue
+		}
+		vistas[base] = true
+		bases = append(bases, base)
+	}
+	return bases
+}
+
 // volcar ejecuta mysqldump y deja el archivo comprimido en el directorio de respaldos.
 //
 // Devuelve la ruta relativa, el tamaño y el sha256 del archivo. Un fallo del volcado no
 // deja un archivo a medias: se borra para que la retención no conserve basura.
-func (s *Servicio) volcar(ctx context.Context) (string, int64, string, error) {
+func (s *Servicio) volcar(ctx context.Context, bases []string) (string, int64, string, error) {
 	if err := os.MkdirAll(s.respaldos.Directorio, 0o750); err != nil {
 		return "", 0, "", fmt.Errorf("no se pudo crear el directorio de respaldos: %w", err)
 	}
@@ -176,7 +214,7 @@ func (s *Servicio) volcar(ctx context.Context) (string, int64, string, error) {
 		"--triggers",
 		"--databases",
 	}
-	argumentos = append(argumentos, s.respaldos.Bases...)
+	argumentos = append(argumentos, bases...)
 	comando := exec.CommandContext(limite, s.respaldos.Mysqldump, argumentos...)
 	comando.Env = append(os.Environ(), "MYSQL_PWD="+s.base.Clave)
 	comando.Stdout = compresor
@@ -307,7 +345,50 @@ func (s *Servicio) Restaurar(ctx context.Context, id, actor string) (Restauracio
 	if err := s.repositorio.FinalizarRestauracion(ctx, id, estado, resultado); err != nil {
 		return Restauracion{}, err
 	}
+	if err := registrarEnBitacora(ctx, s.bitacora, id, restauracion.RespaldoID, actor,
+		restauracion.Motivo, estado, resultado); err != nil {
+		// La restauración ya se ejecutó: no se puede deshacer. Se informa del fallo para
+		// que opere la corrección, sin hacer creer a quien llama que no se hizo.
+		slog.Error("la restauración no quedó registrada en la bitácora", "restauracion", id, "error", err)
+	}
 	return s.repositorio.ObtenerRestauracion(ctx, id)
+}
+
+// registrarEnBitacora deja constancia encadenada de quién pidió y quién confirmó la
+// restauración, con el motivo y el resultado (HU-082).
+func registrarEnBitacora(ctx context.Context, bit bitacoraService, restauracionID, respaldoID,
+	actor, motivo, estado, resultado string) error {
+	if bit == nil {
+		return nil
+	}
+	var id [16]byte
+	if _, err := rand.Read(id[:]); err != nil {
+		return fmt.Errorf("no se pudo generar el id del evento: %w", err)
+	}
+	id[6] = (id[6] & 0x0f) | 0x40
+	id[8] = (id[8] & 0x3f) | 0x80
+	eventoID := fmt.Sprintf("%x-%x-%x-%x-%x", id[0:4], id[4:6], id[6:8], id[8:10], id[10:16])
+	detalle, err := json.Marshal(map[string]string{
+		"restauracionId": restauracionID,
+		"respaldoId":     respaldoID,
+		"motivo":         motivo,
+		"resultado":      resultado,
+	})
+	if err != nil {
+		return err
+	}
+	_, _, err = bit.Registrar(ctx, bitacora.Evento{
+		ID:          eventoID,
+		Tipo:        "respaldo.restaurado",
+		Entidad:     "respaldo",
+		EntidadID:   &respaldoID,
+		ActorID:     &actor,
+		Detalle:     detalle,
+		OcurridoEn:  time.Now().UTC(),
+		Servicio:    "servicio-auditoria",
+		EstadoNuevo: &estado,
+	})
+	return err
 }
 
 // validarConfirmacion aplica las dos reglas de una restauración: que siga solicitada y que
@@ -393,10 +474,9 @@ func (s *Servicio) revisarProgramacion(ctx context.Context, ahora time.Time) {
 	if !tocaCopiar(programacion, ultimo, ahora) {
 		return
 	}
-	retencion := time.Duration(programacion.RetencionDias) * 24 * time.Hour
 	programacionID := programacion.ID
 	respaldo := &Respaldo{ProgramacionID: &programacionID}
-	if _, err := s.ejecutar(ctx, respaldo, retencion); err != nil {
+	if _, err := s.ejecutar(ctx, respaldo, programacion); err != nil {
 		slog.Error("la copia programada falló", "error", err)
 	}
 }

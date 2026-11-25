@@ -21,13 +21,17 @@ const nombreConsumidor = "servicio-auditoria"
 // Un solo consumidor con prefetch 1: la cadena se escribe en el orden en que los eventos
 // llegaron al broker, que es el orden en que ocurrieron. El consumo es idempotente por
 // evento_id, así que un mensaje reentregado no duplica nada.
+type procesadorEventos interface {
+	Registrar(ctx context.Context, evento Evento) (Registro, bool, error)
+}
+
 type Consumidor struct {
 	eventos  config.Eventos
-	servicio *Servicio
+	servicio procesadorEventos
 }
 
 // NuevoConsumidor construye el consumidor sobre su servicio.
-func NuevoConsumidor(eventos config.Eventos, servicio *Servicio) *Consumidor {
+func NuevoConsumidor(eventos config.Eventos, servicio procesadorEventos) *Consumidor {
 	return &Consumidor{eventos: eventos, servicio: servicio}
 }
 
@@ -101,7 +105,7 @@ func (c *Consumidor) sesion(ctx context.Context) error {
 			if !abierto {
 				return errors.New("el canal de RabbitMQ se cerró")
 			}
-			c.procesar(ctx, entrega)
+			c.procesar(ctx, entrega.Body, entrega)
 		}
 	}
 }
@@ -111,9 +115,16 @@ func (c *Consumidor) sesion(ctx context.Context) error {
 // Un mensaje inservible se descarta, no se reencola para siempre: si el evento no es
 // JSON válido o no trae identificador, reintentarlo no lo va a arreglar. Un fallo de la
 // base sí se reencola, porque el evento es bueno y solo hay que volver a intentarlo.
-func (c *Consumidor) procesar(ctx context.Context, entrega amqp.Delivery) {
+// confirmacion es lo que el consumidor necesita de una entrega de RabbitMQ. Se recibe
+// aparte del cuerpo para poder probar ack/nack sin un canal real.
+type confirmacion interface {
+	Ack(multiple bool) error
+	Nack(multiple, requeue bool) error
+}
+
+func (c *Consumidor) procesar(ctx context.Context, cuerpo []byte, entrega confirmacion) {
 	var evento Evento
-	if err := json.Unmarshal(entrega.Body, &evento); err != nil {
+	if err := json.Unmarshal(cuerpo, &evento); err != nil {
 		slog.Error("evento descartado: no es JSON válido", "cola", c.eventos.Cola, "error", err)
 		_ = entrega.Nack(false, false)
 		return

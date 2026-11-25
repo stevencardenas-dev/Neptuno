@@ -25,8 +25,8 @@ type Evento struct {
 	OcurridoEn  time.Time       `json:"ocurridoEn"`
 	Servicio    string          `json:"servicio"`
 
-	// HU-045: los emite quien cambia un estado. Hoy ningún servicio lo hace todavía
-	// —el flujo de trabajo es el que moverá estados—, así que llegan nulos.
+	// HU-045: los emite quien cambia un estado. servicio-workflow los incluye en el
+	// sobre publicado al iniciar o ejecutar un trámite; otros eventos los dejan nulos.
 	EstadoAnterior *string `json:"estadoAnterior"`
 	EstadoNuevo    *string `json:"estadoNuevo"`
 	Observacion    *string `json:"observacion"`

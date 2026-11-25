@@ -59,7 +59,7 @@ func ejecutar() error {
 
 	// Copias de seguridad, restauración y métricas (HU-081, HU-082, HU-084, HU-085).
 	servicioOperacion := operacion.NuevoServicio(
-		operacion.NuevoRepositorio(base), cfg.Respaldos, cfg.DB)
+		operacion.NuevoRepositorio(base), cfg.Respaldos, cfg.DB, servicio)
 	if err := servicioOperacion.AplicarMigracion(ctx); err != nil {
 		return err
 	}

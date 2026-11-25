@@ -1,10 +1,14 @@
 package operacion
 
 import (
+	"context"
+	"encoding/json"
 	"net/http"
+	"regexp"
 	"testing"
 	"time"
 
+	"neptuno/auditoria/internal/bitacora"
 	"neptuno/auditoria/internal/comun"
 )
 
@@ -127,5 +131,63 @@ func TestConfirmacionDeRestauracion(t *testing.T) {
 		if !ok || api.Estado != http.StatusBadRequest {
 			t.Errorf("en estado %s no se ejecuta (400), obtuvo %v", estado, err)
 		}
+	}
+}
+
+type bitacoraFalsa struct{ eventos []bitacora.Evento }
+
+func (b *bitacoraFalsa) Registrar(_ context.Context, evento bitacora.Evento) (bitacora.Registro, bool, error) {
+	b.eventos = append(b.eventos, evento)
+	return bitacora.Registro{}, true, nil
+}
+
+// HU-082: una restauración deja constancia encadenada de quién la confirmó, con el
+// motivo y el resultado, además de la fila de la tabla restauracion.
+// HU-081: los indicadores de la programación deciden qué bases entran en el volcado.
+func TestBasesParaRespaldo(t *testing.T) {
+	configuradas := []string{"audit_infra_db", "documentos_db", "audit_infra_db"}
+	got := basesParaRespaldo(configuradas, "audit_infra_db", true, true)
+	if len(got) != 2 || got[0] != "audit_infra_db" || got[1] != "documentos_db" {
+		t.Errorf("debe incluir bitácora y documentos sin repetir: %v", got)
+	}
+	got = basesParaRespaldo(configuradas, "audit_infra_db", true, false)
+	if len(got) != 1 || got[0] != "audit_infra_db" {
+		t.Errorf("sin documentos solo entra la bitácora: %v", got)
+	}
+	got = basesParaRespaldo(configuradas, "audit_infra_db", false, true)
+	if len(got) != 1 || got[0] != "documentos_db" {
+		t.Errorf("sin bitácora solo entran los documentos: %v", got)
+	}
+	if got := basesParaRespaldo(configuradas, "audit_infra_db", false, false); len(got) != 0 {
+		t.Errorf("sin ningún indicador no hay nada que respaldar: %v", got)
+	}
+}
+
+func TestRestauracionQuedaEnBitacora(t *testing.T) {
+	bit := &bitacoraFalsa{}
+	err := registrarEnBitacora(context.Background(), bit, "restauracion-1", "respaldo-1", "luis",
+		"Corregir carga errónea", RestauracionCompletada, "Cargada")
+	if err != nil {
+		t.Fatalf("registrar en bitácora: %v", err)
+	}
+	if len(bit.eventos) != 1 {
+		t.Fatalf("debe quedar un evento, hay %d", len(bit.eventos))
+	}
+	e := bit.eventos[0]
+	if !regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`).MatchString(e.ID) {
+		t.Errorf("el id del evento no es un uuid v4: %s", e.ID)
+	}
+	if e.Tipo != "respaldo.restaurado" || e.Entidad != "respaldo" || e.Servicio != "servicio-auditoria" {
+		t.Errorf("evento inesperado: %+v", e)
+	}
+	if e.ActorID == nil || *e.ActorID != "luis" || e.EstadoNuevo == nil || *e.EstadoNuevo != RestauracionCompletada {
+		t.Errorf("no consta quién confirmó ni el resultado: %+v", e)
+	}
+	var detalle map[string]string
+	if err := json.Unmarshal(e.Detalle, &detalle); err != nil {
+		t.Fatalf("detalle no es JSON: %v", err)
+	}
+	if detalle["restauracionId"] != "restauracion-1" || detalle["motivo"] != "Corregir carga errónea" {
+		t.Errorf("falta el motivo o la restauración en el detalle: %v", detalle)
 	}
 }

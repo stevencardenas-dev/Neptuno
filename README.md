@@ -54,6 +54,9 @@ Neptuno/
   solo con el token de refresco y repite la petición, sin sacar al usuario.
 - **Permisos (HU-013):** el menú y las rutas solo ofrecen las vistas cuyos
   permisos trae la sesión; una URL escrita a mano sin permiso vuelve al panel.
+- **Navegación y accesibilidad:** buscador global de secciones (`Ctrl+K` o `Alt+K`)
+  con el mismo menú permitido por la sesión, enlace para saltar al contenido y
+  diálogos que mantienen el foco dentro y lo devuelven al cerrarse.
 
 | Vista | Ruta | Endpoints que consume | HU |
 |-------|------|----------------------|-----|
@@ -87,7 +90,7 @@ otra dirección: `USUARIOS_URL=http://host:puerto npm run dev`.
 
 ```bash
 cd frontend
-npm run test:e2e        # 13 pruebas en escritorio y celular, con el Chrome instalado
+npm run test:e2e        # 16 pruebas en escritorio y celular, con el Chrome instalado
 ```
 
 Playwright levanta su propio servicio (puerto 8082, perfil `test` con H2 en
@@ -119,15 +122,17 @@ al servicio, de modo que el navegador solo habla con un origen.
 ## Servicio de documentos (`ms-document-management`)
 
 Cubre **radicación** (HU-017…HU-029, HU-039, HU-040), el **expediente central**
-(HU-030…HU-034), las **plantillas DOCX** (HU-035…HU-038) y las **copias informativas**
-(HU-041, HU-042). Valida el JWT que emite `servicio-usuarios` (mismo `JWT_SECRETO`) y
+(HU-030…HU-034), las **plantillas DOCX** (HU-035…HU-038, con vista previa y exportación
+PDF) y las **copias informativas**
+(HU-041, HU-042): una sola petición admite varios `destinatarios` y todos se guardan en la
+misma transacción. Valida el JWT que emite `servicio-usuarios` (mismo `JWT_SECRETO`) y
 consulta sus catálogos con el token del usuario.
 
 | Método y ruta (`/api/documentos`) | Permiso | HU |
 |-----------------------------------|---------|----|
 | `POST /radicados` | `radicados:crear` (+ `radicados:radicar-recibido` si el origen es RECIBIDO, + `radicados:clase` para COPIA) | HU-017, 018, 019, 024, 039, 040 |
 | `GET /radicados` (filtros: `codigo`, `q`, `desde`, `hasta`, `origen`, `tipoDocumentalId`, `areaId`, `estado`, `pagina`, `tamanio`) | `radicados:consultar` | HU-023 |
-| `GET /radicados/{id}` | `radicados:consultar` | HU-020 |
+| `GET /radicados/{id}` (metadatos, anexos y estado) | `radicados:consultar` | HU-020 |
 | `PUT /radicados/{id}` (exige `version`; el código y el origen no cambian) | `radicados:editar` | HU-021, 039 |
 | `POST /radicados/{id}/anexos` y `POST /radicados/{id}/anexos/lote` | `anexos:cargar` | HU-025…HU-027 |
 | `GET /anexos/{id}/descarga`, `DELETE /anexos/{id}` (con motivo) | `radicados:consultar` / `anexos:eliminar` | HU-028, HU-029 |
@@ -135,7 +140,7 @@ consulta sus catálogos con el token del usuario.
 | `GET/PUT /expediente/carpetas/{id}/accesos` | `expediente:administrar` | HU-033 |
 | `GET/POST /expediente/carpetas/{id}/documentos`, `POST /documentos-expediente/{id}/anexos` | `expediente:cargar` | HU-034 |
 | `GET/POST/PUT /plantillas`, `PUT /plantillas/{id}/variables`, `/origenes` | `plantillas:administrar` / `plantillas:usar` | HU-035…HU-038 |
-| `POST/GET /radicados/{id}/documentos-generados` | `plantillas:usar` | HU-037, HU-038 |
+| `POST/GET /radicados/{id}/documentos-generados`, `POST /plantillas/{id}/render`, `GET /radicados/{id}/pdf` | `plantillas:usar` | HU-037, HU-038 |
 | `POST/GET /radicados/{id}/copias`, `GET /copias`, `POST /copias/{id}/leer` | `radicados:consultar` / sesión | HU-041, HU-042 |
 
 El código es `AAAAMMDD` + dígito del origen (1 Interno, 2 Externo, 3 Recibido) + consecutivo de
@@ -180,7 +185,8 @@ límite con `slaMinutos`; el SLA del trámite completo se fija con `PUT /flujos/
 ```bash
 cd servicio-workflow
 npm ci
-npx tsc --noEmit && npm test      # 48 pruebas con base en memoria
+npx tsc --noEmit && npm test      # 66 pruebas con base en memoria
+PRUEBA_MYSQL_HOST=127.0.0.1 npm test  # añade la comprobación del esquema en MySQL real
 ```
 
 ## Servicio de auditoría y operación (`ms-audit-infra`)
@@ -211,12 +217,16 @@ respaldos programados (HU-081), restauración (HU-082), métricas de tiempos de 
 
 ```bash
 cd servicio-auditoria
-go test ./...                     # pruebas de percentiles y programación
+go test ./...                     # percentiles, respaldos, restauración y bitácora
 
 # Prueba de carga con el generador incluido (HU-085)
 go run ./cmd/carga -url http://localhost:8083/api/auditoria/bitacora \
   -token "$TOKEN" -usuarios 20 -duracion 30 \
   -registrar http://localhost:8083
+
+# La misma prueba con k6 (alternativa documentada en HU-085)
+k6 run -e URL=http://localhost:8080/api/auditoria/bitacora -e TOKEN="$TOKEN" \
+  docs/prueba-carga-k6.js
 ```
 
 ## Servicio de usuarios (`ms-auth-catalogs`)

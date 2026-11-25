@@ -1,6 +1,7 @@
 package bitacora
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -24,13 +25,24 @@ const tamanioPagina = 25
 // enorme no le sirve a nadie.
 const tamanioMaximo = 200
 
+// servicioHTTP es lo que los manejadores necesitan de la bitácora. La interfaz permite
+// probar permisos, filtros y respuestas HTTP sin levantar MySQL.
+type servicioHTTP interface {
+	Comprobar(ctx context.Context) error
+	Listar(ctx context.Context, filtros Filtros) (Pagina, error)
+	Verificar(ctx context.Context) (Verificacion, error)
+	Historial(ctx context.Context, radicadoID string) ([]Registro, error)
+	Obtener(ctx context.Context, secuencia int64) (Registro, error)
+	Facetas(ctx context.Context) (Facetas, error)
+}
+
 // Manejadores expone la bitácora por HTTP.
 type Manejadores struct {
-	servicio *Servicio
+	servicio servicioHTTP
 }
 
 // NuevoManejadores construye los manejadores sobre su servicio.
-func NuevoManejadores(servicio *Servicio) *Manejadores {
+func NuevoManejadores(servicio servicioHTTP) *Manejadores {
 	return &Manejadores{servicio: servicio}
 }
 
