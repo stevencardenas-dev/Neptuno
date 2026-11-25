@@ -15,9 +15,9 @@ function escenario({ existeDestino = true, estado = 'RADICADO' } = {}) {
   const creadas = [];
   const repo = {
     radicado: async () => ({ id: RADICADO, codigo: '20261028010001', asunto: 'Compra', origen: 'INTERNO', estado }),
-    crear: async (datos, quien) => {
-      creadas.push({ ...datos, actor: quien.id });
-      return { id: uuid(9), ...datos, radicado: { id: RADICADO } };
+    crearLote: async (datos, quien) => {
+      creadas.push(...datos.map((d) => ({ ...d, actor: quien.id })));
+      return datos.map((d, i) => ({ id: uuid(90 + i), ...d, radicado: { id: RADICADO } }));
     },
     bandeja: async (destinatario, opciones) => [{ destinatarioId: destinatario, ...opciones }],
     enviadas: async () => [],
@@ -34,6 +34,32 @@ test('enviar una copia valida el destinatario y la registra', async () => {
   assert.equal(creadas.length, 1);
   assert.equal(creadas[0].destinatarioId, DESTINO);
   assert.equal(copia.mensaje, 'Para tu revisión');
+});
+
+test('HU-041: una sola petición envía copias a varios destinatarios', async () => {
+  const { servicio, creadas } = escenario();
+  const copias = await servicio.enviar(actor, RADICADO, {
+    destinatarios: [DESTINO, uuid(4), uuid(5)],
+    mensaje: 'Para los tres',
+  });
+  assert.equal(copias.length, 3);
+  assert.equal(creadas.length, 3);
+  assert.deepEqual(creadas.map((c) => c.destinatarioId), [DESTINO, uuid(4), uuid(5)]);
+  assert.ok(creadas.every((c) => c.radicadoId === RADICADO && c.mensaje === 'Para los tres'));
+});
+
+test('HU-041: no se envían dos copias al mismo destinatario ni a uno inactivo', async () => {
+  const { servicio, creadas } = escenario();
+  await assert.rejects(
+    servicio.enviar(actor, RADICADO, { destinatarios: [DESTINO, DESTINO] }),
+    (error) => error.estado === 400,
+  );
+  assert.equal(creadas.length, 0);
+  const inactivo = escenario({ existeDestino: false });
+  await assert.rejects(
+    inactivo.servicio.enviar(actor, RADICADO, { destinatarios: [DESTINO, uuid(4)] }),
+    (error) => error.estado === 400 && /no existe o está inactivo/.test(error.message),
+  );
 });
 
 test('no se envía copia a un usuario inactivo ni a uno mismo', async () => {

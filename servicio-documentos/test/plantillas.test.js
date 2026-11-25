@@ -85,12 +85,14 @@ function escenario({ variables = [{ etiqueta: 'asunto', campoOrigen: 'asunto', o
       generados.push(datos);
       return { id: uuid(99), ...datos };
     },
+    listarGenerados: async () => generados,
   };
   const anexos = {
     cargarGenerados: async (_actor, _radicado, archivos) => {
       anexosGuardados.push(...archivos);
       return archivos.map((archivo, indice) => ({ id: uuid(70 + indice), nombreOriginal: archivo.nombre }));
     },
+    descargar: async () => ({ anexo: { nombreOriginal: 'acta.pdf' }, flujo: null }),
   };
   const servicio = crearServicioPlantillas({ repo, anexos, almacen: { leer: async () => docx('<w:p><w:r><w:t>{{asunto}}</w:t></w:r></w:p>') } });
   return { servicio, generados, anexosGuardados };
@@ -106,6 +108,22 @@ test('generar usa los datos del radicado y produce DOCX y PDF con procedencia de
   assert.equal(anexosGuardados[1].tipoMime, 'application/pdf');
   assert.match(anexosGuardados[1].nombre, /\.pdf$/);
   assert.equal(resultado.pdf.id, uuid(71));
+});
+
+test('HU-037: la vista previa renderiza sin crear anexos ni registros', async () => {
+  const { servicio, generados, anexosGuardados } = escenario();
+  const vista = await servicio.vistaPrevia(ACTOR, PLANTILLA, { radicadoId: RADICADO });
+  assert.equal(generados.length, 0);
+  assert.equal(anexosGuardados.length, 0);
+  assert.equal(vista.valores.asunto, 'Solicitud de compra');
+  assert.ok(vista.pdf.toString('latin1').startsWith('%PDF-1.4'));
+});
+
+test('HU-038: el PDF final se puede exportar desde el radicado', async () => {
+  const { servicio } = escenario();
+  await servicio.generar(ACTOR, RADICADO, { plantillaId: PLANTILLA, datos: {} });
+  const { anexo } = await servicio.pdfDe(RADICADO);
+  assert.equal(anexo.nombreOriginal, 'acta.pdf');
 });
 
 test('los datos enviados mandan sobre los del radicado', async () => {

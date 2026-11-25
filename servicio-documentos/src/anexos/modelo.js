@@ -1,4 +1,4 @@
-import { reglaInvalida } from '../errores.js';
+import { formatoNoSoportado, reglaInvalida } from '../errores.js';
 
 /** Límite por archivo. nginx acepta 20 MB; aquí se corta antes para no llenar la memoria. */
 export const TAMANIO_MAXIMO = 10 * 1024 * 1024;
@@ -38,12 +38,12 @@ export function validarArchivo({ nombre, tipoMime, tamano }) {
 
   const extension = extensionDe(nombreOriginal);
   if (!MIMES[extension]) {
-    throw reglaInvalida(`Solo se admiten archivos ${EXTENSIONES.join(', ')}.`);
+    throw formatoNoSoportado(`Solo se admiten archivos ${EXTENSIONES.join(', ')}.`);
   }
 
   const mime = String(tipoMime ?? '').split(';')[0].trim().toLowerCase();
   if (!MIMES[extension].includes(mime)) {
-    throw reglaInvalida(`El tipo de archivo "${mime || 'desconocido'}" no corresponde a la extensión .${extension}.`);
+    throw formatoNoSoportado(`El tipo de archivo "${mime || 'desconocido'}" no corresponde a la extensión .${extension}.`);
   }
 
   if (!Number.isFinite(tamano) || tamano <= 0) {

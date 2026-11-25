@@ -5,7 +5,7 @@ import { esquemaCrear, esquemaEditar, esquemaFiltros, validar } from './validaci
 const PERMISO_RECIBIDO = 'radicados:radicar-recibido';
 const PERMISO_CLASE = 'radicados:clase';
 
-export function crearServicioRadicados({ repo, catalogos, workflow = null, expediente = null, ahora = () => new Date() }) {
+export function crearServicioRadicados({ repo, catalogos, workflow = null, expediente = null, anexos = null, ahora = () => new Date() }) {
   // Comprueba contra servicio-usuarios que lo referenciado exista y esté activo.
   async function validarCatalogos(actor, datos, origen) {
     if (datos.tipoDocumentalId) {
@@ -93,11 +93,18 @@ export function crearServicioRadicados({ repo, catalogos, workflow = null, exped
       return { ...vigente, tramite };
     },
 
-    /** HU-020 */
+    /** HU-020: metadatos, anexos y estado actual en una sola consulta. */
     async obtener(id) {
       const radicado = await repo.obtener(id);
       if (!radicado) throw noEncontrado('El radicado no existe.');
-      return radicado;
+      if (!anexos) return radicado;
+      try {
+        return { ...radicado, anexos: await anexos.listar(id) };
+      } catch (error) {
+        // Un fallo del almacén no debe tumbar la consulta de los metadatos.
+        console.warn('No se pudieron leer los anexos del radicado:', error.message);
+        return { ...radicado, anexos: [], advertencia: 'No se pudieron consultar los anexos.' };
+      }
     },
 
     /** HU-023 */

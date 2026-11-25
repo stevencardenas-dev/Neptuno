@@ -1,6 +1,7 @@
 import express, { Router } from 'express';
 import { noEncontrado, reglaInvalida } from '../errores.js';
 import { requierePermiso } from '../seguridad.js';
+import { enviarArchivo } from '../anexos/rutas.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -65,6 +66,12 @@ export function crearRutasPlantillas(servicio) {
     res.json(await servicio.reemplazarOrigenes(req.actor, req.params.id, req.body));
   });
 
+  /** HU-037: vista previa: renderiza sin anexar ni crear registros. */
+  r.post('/plantillas/:id/render', requierePermiso('plantillas:usar', 'plantillas:administrar'), async (req, res) => {
+    const { pdf } = await servicio.vistaPrevia(req.actor, req.params.id, req.body ?? {});
+    res.type('application/pdf').send(Buffer.from(pdf));
+  });
+
   /** HU-037, HU-038: generar el documento a partir de la plantilla. */
   r.post('/radicados/:id/documentos-generados', requierePermiso('plantillas:usar', 'plantillas:administrar'), async (req, res) => {
     if (!UUID.test(req.params.id)) throw noEncontrado('El radicado no existe.');
@@ -75,6 +82,13 @@ export function crearRutasPlantillas(servicio) {
   r.get('/radicados/:id/documentos-generados', requierePermiso('plantillas:usar', 'plantillas:administrar', 'radicados:consultar'), async (req, res) => {
     if (!UUID.test(req.params.id)) throw noEncontrado('El radicado no existe.');
     res.json(await servicio.listarGenerados(req.params.id));
+  });
+
+  /** HU-038: alias del backlog para exportar el PDF final del radicado. */
+  r.get('/radicados/:id/pdf', requierePermiso('plantillas:usar', 'radicados:consultar'), async (req, res) => {
+    if (!UUID.test(req.params.id)) throw noEncontrado('El radicado no existe.');
+    const { anexo, flujo } = await servicio.pdfDe(req.params.id);
+    enviarArchivo(flujo, anexo, res);
   });
 
   return r;

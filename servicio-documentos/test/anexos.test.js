@@ -48,6 +48,16 @@ test('un ejecutable renombrado a .pdf se rechaza por el tipo MIME', () => {
   assert.throws(() => validarArchivo({ ...pdf, tipoMime: '' }), /"desconocido"/);
 });
 
+test('HU-026: un formato no admitido responde 415, no 400', () => {
+  try {
+    validarArchivo({ nombre: 'programa.exe', tipoMime: 'application/octet-stream', tamano: 10 });
+    assert.fail('debió rechazarse');
+  } catch (error) {
+    assert.equal(error.estado, 415);
+    assert.equal(error.codigo, 'FORMATO_NO_SOPORTADO');
+  }
+});
+
 test('un archivo vacío o sin tamaño se rechaza', () => {
   assert.throws(() => validarArchivo({ ...pdf, tamano: 0 }), /está vacío/);
   assert.throws(() => validarArchivo({ ...pdf, tamano: Number.NaN }), /está vacío/);

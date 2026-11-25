@@ -31,7 +31,10 @@ export function crearApp({ config, repo, repoAnexos, repoExpediente, repoPlantil
   });
 
   const expediente = repoExpediente ? crearServicioExpediente({ repo: repoExpediente, catalogos }) : null;
-  const servicio = crearServicioRadicados({ repo, catalogos, workflow, expediente, ahora });
+  // Los anexos se construyen antes para que el detalle del radicado (HU-020) pueda
+  // incluirlos sin una segunda petición del cliente.
+  const servicioAnexos = repoAnexos && almacen ? crearServicioAnexos({ repo: repoAnexos, almacen }) : null;
+  const servicio = crearServicioRadicados({ repo, catalogos, workflow, expediente, anexos: servicioAnexos, ahora });
 
   // Las rutas internas se montan antes que la API con JWT: no usan token de usuario.
   if (config.claveServicios) {
@@ -42,7 +45,6 @@ export function crearApp({ config, repo, repoAnexos, repoExpediente, repoPlantil
   api.use(autenticar(config.jwt));
   api.use('/radicados', crearRutasRadicados(servicio));
   if (expediente) api.use('/expediente', crearRutasExpediente(expediente));
-  const servicioAnexos = repoAnexos && almacen ? crearServicioAnexos({ repo: repoAnexos, almacen }) : null;
   if (servicioAnexos) api.use(crearRutasAnexos(servicioAnexos, expediente));
   if (repoPlantillas && servicioAnexos) {
     api.use(crearRutasPlantillas(crearServicioPlantillas({ repo: repoPlantillas, anexos: servicioAnexos, almacen })));

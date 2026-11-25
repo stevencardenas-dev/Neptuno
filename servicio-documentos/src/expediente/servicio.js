@@ -11,11 +11,24 @@ import { alcanza, esquemaAccesos, esquemaCarpeta, esquemaCarpetaEditar, esquemaD
 export function crearServicioExpediente({ repo, catalogos }) {
   const administraTodo = (actor) => actor.permisos.has('expediente:administrar');
 
+  // HU-033: el área y los roles se toman del contexto publicado por ms-auth-catalogs
+  // (HU-014), no solo del JWT. Si el catálogo no responde, se conserva el de la sesión.
+  async function contextoDe(actor) {
+    if (!catalogos?.contextoAcceso || !actor.id) return actor;
+    try {
+      const contexto = await catalogos.contextoAcceso(actor.id, actor.token);
+      return contexto?.areaId ? { ...actor, areaId: contexto.areaId } : actor;
+    } catch {
+      return actor;
+    }
+  }
+
   async function nivelDe(actor, carpetaId) {
-    if (administraTodo(actor)) return { carpeta: await repo.carpeta(carpetaId), nivel: 'ADMINISTRAR' };
+    const vigente = await contextoDe(actor);
+    if (administraTodo(vigente)) return { carpeta: await repo.carpeta(carpetaId), nivel: 'ADMINISTRAR' };
     const carpeta = await repo.carpeta(carpetaId);
     if (!carpeta) return { carpeta: null, nivel: null };
-    return { carpeta, nivel: await repo.nivelAcceso(actor, carpetaId) };
+    return { carpeta, nivel: await repo.nivelAcceso(vigente, carpetaId) };
   }
 
   async function exigirNivel(actor, carpetaId, nivel) {
@@ -32,6 +45,7 @@ export function crearServicioExpediente({ repo, catalogos }) {
   return {
     /** HU-032, HU-033: el árbol que puede ver el actor, con sus documentos y radicados. */
     async arbol(actor) {
+      const vigente = await contextoDe(actor);
       const [carpetas, accesos, documentos, radicados] = await Promise.all([
         repo.listarCarpetas(),
         repo.listarAccesos(),
@@ -51,10 +65,10 @@ export function crearServicioExpediente({ repo, catalogos }) {
         let actual = carpeta;
         const niveles = [];
         while (actual) {
-          if (actual.areaId === actor.areaId) niveles.push('ADMINISTRAR');
+          if (actual.areaId === vigente.areaId) niveles.push('ADMINISTRAR');
           for (const acceso of porCarpeta.get(actual.id) ?? []) {
             const suyo = acceso.tipoSujeto === 'AREA'
-              ? acceso.sujetoId === actor.areaId
+              ? acceso.sujetoId === vigente.areaId
               : (actor.rolesIds ?? []).includes(acceso.sujetoId);
             if (suyo) niveles.push(acceso.nivel);
           }

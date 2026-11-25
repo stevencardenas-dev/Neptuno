@@ -66,27 +66,36 @@ export function crearRepositorioCopias(pool) {
       return filas.length ? filas[0] : null;
     },
 
-    /** HU-041: enviar la copia y dejar su evento. */
-    async crear({ radicadoId, destinatarioId, mensaje }, actor) {
-      const id = randomUUID();
+    /** HU-041: enviar varias copias en una sola transacción; si una falla, no queda ninguna. */
+    async crearLote(copias, actor) {
+      const ids = copias.map(() => randomUUID());
       try {
         await enTransaccion(async (cx) => {
-          await cx.execute(
-            `insert into copia_informativa (id, radicado_id, destinatario_id, mensaje, enviada_por, enviada_en)
-             values (?, ?, ?, ?, ?, ?)`,
-            [aBuffer(id), aBuffer(radicadoId), aBuffer(destinatarioId), mensaje ?? null, aBuffer(actor.id), new Date()],
-          );
-          await cx.execute(
-            `insert into evento_saliente (id, tipo, entidad, entidad_id, actor_id, actor_correo, detalle, ocurrido_en)
-             values (?, 'copia.enviada', 'radicado', ?, ?, ?, ?, ?)`,
-            [aBuffer(randomUUID()), radicadoId, aBuffer(actor.id), actor.correo ?? null, 'Se envió una copia informativa del radicado.', new Date()],
-          );
+          for (let i = 0; i < copias.length; i++) {
+            const { radicadoId, destinatarioId, mensaje } = copias[i];
+            await cx.execute(
+              `insert into copia_informativa (id, radicado_id, destinatario_id, mensaje, enviada_por, enviada_en)
+               values (?, ?, ?, ?, ?, ?)`,
+              [aBuffer(ids[i]), aBuffer(radicadoId), aBuffer(destinatarioId), mensaje ?? null, aBuffer(actor.id), new Date()],
+            );
+            await cx.execute(
+              `insert into evento_saliente (id, tipo, entidad, entidad_id, actor_id, actor_correo, detalle, ocurrido_en)
+               values (?, 'copia.enviada', 'radicado', ?, ?, ?, ?, ?)`,
+              [aBuffer(randomUUID()), radicadoId, aBuffer(actor.id), actor.correo ?? null, 'Se envió una copia informativa del radicado.', new Date()],
+            );
+          }
         });
       } catch (error) {
         if (error?.errno === 1062) throw conflicto('Ese usuario ya tiene una copia de este radicado.');
         throw error;
       }
-      return leer(id);
+      return Promise.all(ids.map(leer));
+    },
+
+    /** Una sola copia: se conserva la firma que usaban los llamadores antiguos. */
+    async crear(datos, actor) {
+      const [copia] = await this.crearLote([datos], actor);
+      return copia;
     },
 
     /** HU-042: la bandeja secundaria de un destinatario. */

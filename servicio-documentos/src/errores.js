@@ -12,5 +12,6 @@ export class ErrorApi extends Error {
 export const noEncontrado = (m) => new ErrorApi(404, 'NO_ENCONTRADO', m);
 export const conflicto = (m) => new ErrorApi(409, 'CONFLICTO', m);
 export const reglaInvalida = (m, detalles) => new ErrorApi(400, 'REGLA_INVALIDA', m, detalles);
+export const formatoNoSoportado = (m) => new ErrorApi(415, 'FORMATO_NO_SOPORTADO', m);
 export const noAutenticado = (m) => new ErrorApi(401, 'NO_AUTENTICADO', m);
 export const prohibido = (m) => new ErrorApi(403, 'ACCESO_DENEGADO', m);

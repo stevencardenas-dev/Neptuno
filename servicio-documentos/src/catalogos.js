@@ -6,12 +6,12 @@ import { ErrorApi, prohibido } from './errores.js';
 // La espera es de 8 segundos a propósito: la primera consulta puede coincidir con el
 // arranque de la máquina virtual de Java y, con 5 segundos, una radicación recién iniciada
 // la sesión fallaba por catálogo lento en lugar de por datos.
-export function crearClienteCatalogos(baseUrl) {
-  async function leer(ruta, token) {
+export function crearClienteCatalogos(baseUrl, claveServicios = null) {
+  async function leer(ruta, token, cabeceras = {}) {
     let respuesta;
     try {
       respuesta = await fetch(`${baseUrl}/api/usuarios${ruta}`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...cabeceras },
         signal: AbortSignal.timeout(8000),
       });
     } catch {
@@ -28,6 +28,10 @@ export function crearClienteCatalogos(baseUrl) {
     area: (id, token) => leer(`/areas/${id}`, token),
     entidad: (id, token) => leer(`/entidades/${id}`, token),
     rol: (id, token) => leer(`/roles/${id}`, token),
+    /** HU-033: contexto de acceso (área y roles) publicado por servicio-usuarios (HU-014). */
+    contextoAcceso: (id) => claveServicios
+      ? leer(`/interno/usuarios/${id}/contexto-acceso`, null, { 'X-Servicio-Clave': claveServicios })
+      : null,
     /** Destinatario de una copia: un usuario inactivo o dado de baja no cuenta. */
     usuario: async (id, token) => {
       const usuario = await leer(`/usuarios/${id}`, token);

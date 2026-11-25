@@ -43,6 +43,18 @@ test('el área dueña ve y administra toda su rama', async () => {
   assert.equal(arbol[0].carpetas[0].nombre, 'Contratos');
 });
 
+test('HU-033: el área se toma del contexto de servicio-usuarios, no solo del JWT', async () => {
+  const servicio = crearServicioExpediente({
+    repo: repoFalso([
+      { id: uuid(10), areaId: OTRA_AREA, padreId: null, nombre: 'Jurídica', ruta: '/Jurídica' },
+    ]),
+    catalogos: { contextoAcceso: async () => ({ areaId: OTRA_AREA }) },
+  });
+  const arbol = await servicio.arbol(actor());
+  assert.equal(arbol.length, 1, 'el área del contexto debe dar acceso a su carpeta');
+  assert.equal(arbol[0].nivel, 'ADMINISTRAR');
+});
+
 test('un acceso heredado de la carpeta padre alcanza a la subcarpeta', async () => {
   const repo = repoFalso([
     { id: uuid(10), areaId: OTRA_AREA, padreId: null, nombre: 'Jurídica', ruta: '/Jurídica' },

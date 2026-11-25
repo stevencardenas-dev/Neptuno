@@ -23,6 +23,7 @@ function aRadicado(f) {
     fechaDocumento: f.fecha_documento,
     folios: f.folios,
     entidadId: aUuid(f.entidad_id),
+    nit: f.nit,
     carpetaId: aUuid(f.carpeta_id),
     comentarios: f.comentarios,
     estado: f.estado,
@@ -45,6 +46,7 @@ const COLUMNAS_EDITABLES = {
   fechaDocumento: ['fecha_documento', (v) => v],
   folios: ['folios', (v) => v],
   entidadId: ['entidad_id', aBuffer],
+  nit: ['nit', (v) => v],
   carpetaId: ['carpeta_id', aBuffer],
   comentarios: ['comentarios', (v) => v],
   actualizadoPor: ['actualizado_por', aBuffer],
@@ -93,12 +95,12 @@ export function crearRepositorioMysql(pool) {
         const id = randomUUID();
         await cx.execute(
           `insert into radicado (id, codigo, origen, clase, tipo_documental_id, area_id, asunto, remitente, destinatario,
-             fecha_documento, folios, entidad_id, carpeta_id, comentarios, estado, radicado_por, radicado_en)
-           values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             fecha_documento, folios, entidad_id, nit, carpeta_id, comentarios, estado, radicado_por, radicado_en)
+           values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             aBuffer(id), formatearCodigo(fecha, digito, Number(n)), datos.origen, datos.clase, aBuffer(datos.tipoDocumentalId),
             aBuffer(datos.areaId), datos.asunto, datos.remitente, datos.destinatario, datos.fechaDocumento, datos.folios,
-            aBuffer(datos.entidadId), aBuffer(datos.carpetaId), datos.comentarios ?? null, datos.estado,
+            aBuffer(datos.entidadId), datos.nit ?? null, aBuffer(datos.carpetaId), datos.comentarios ?? null, datos.estado,
             aBuffer(datos.radicadoPor), datos.radicadoEn,
           ],
         );

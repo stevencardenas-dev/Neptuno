@@ -34,7 +34,7 @@ const app = crearApp({
   repoPlantillas: crearRepositorioPlantillas(pool),
   repoCopias: crearRepositorioCopias(pool),
   almacen,
-  catalogos: crearClienteCatalogos(config.usuariosUrl),
+  catalogos: crearClienteCatalogos(config.usuariosUrl, config.claveServicios),
   workflow: crearClienteWorkflow(config.workflowUrl),
   comprobarSalud: () => pool.query('select 1'),
 });

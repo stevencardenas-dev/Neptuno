@@ -123,9 +123,11 @@ export function crearServicioPlantillas({ repo, anexos, almacen }) {
       return repo.reemplazarOrigenes(id, origenes, actor);
     },
 
-    /** HU-037, HU-038: renderiza, produce DOCX y PDF, y los anexa al radicado. */
-    async generar(actor, radicadoId, cuerpo) {
-      const { plantillaId, datos } = validar(esquemaGenerar, cuerpo);
+    /** HU-037: renderiza sin guardar, para que el radicador vea el documento antes de anexarlo. */
+    async vistaPrevia(actor, plantillaId, cuerpo) {
+      const { radicadoId, datos: datosRecibidos } = cuerpo;
+      if (!radicadoId) throw reglaInvalida('Indica el radicado cuya plantilla quieres renderizar.');
+      const { datos } = validar(esquemaGenerar, { plantillaId, datos: datosRecibidos ?? {} });
       const plantilla = await exigirPlantilla(plantillaId);
       if (plantilla.estado !== 'ACTIVA') throw reglaInvalida('La plantilla está inactiva.');
       const radicado = await repo.radicado(radicadoId);
@@ -158,6 +160,13 @@ export function crearServicioPlantillas({ repo, anexos, almacen }) {
       }
       const docx = await renderizarDocx(original, valores);
       const pdf = crearPdf(await textoDeDocx(docx), plantilla.nombre);
+      return { plantilla, radicado, valores, docx, pdf };
+    },
+
+    /** HU-037, HU-038: renderiza, produce DOCX y PDF, y los anexa al radicado. */
+    async generar(actor, radicadoId, cuerpo) {
+      const { plantillaId } = validar(esquemaGenerar, cuerpo);
+      const { plantilla, radicado, valores, docx, pdf } = await this.vistaPrevia(actor, plantillaId, { ...cuerpo, radicadoId });
       const base = `${plantilla.nombre} - ${radicado.codigo}`.replace(/[\\/:*?"<>|]/g, '-');
       const [anexoDocx, anexoPdf] = await anexos.cargarGenerados(actor, radicadoId, [
         { nombre: `${base}.docx`, tipoMime: DOCX_MIME, contenido: docx },
@@ -181,6 +190,13 @@ export function crearServicioPlantillas({ repo, anexos, almacen }) {
     async listarGenerados(radicadoId) {
       if (!(await repo.radicado(radicadoId))) throw noEncontrado('El radicado no existe.');
       return repo.listarGenerados(radicadoId);
+    },
+
+    /** HU-038: el último PDF generado, listo para exportar. */
+    async pdfDe(radicadoId) {
+      const generados = await this.listarGenerados(radicadoId);
+      if (!generados.length) throw noEncontrado('El radicado todavía no tiene un PDF generado.');
+      return anexos.descargar(generados[0].anexoPdfId);
     },
   };
 }

@@ -9,7 +9,7 @@ function idValido(...ids) {
 }
 
 /** Convierte el flujo de MinIO en la respuesta HTTP de descarga. */
-function enviarArchivo(flujo, anexo, res) {
+export function enviarArchivo(flujo, anexo, res) {
   res.setHeader('Content-Type', anexo.tipoMime);
   res.setHeader('Content-Length', String(anexo.tamanoBytes));
   // El nombre viaja entre comillas y con los caracteres problemáticos escapados.

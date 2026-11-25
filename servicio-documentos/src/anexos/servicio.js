@@ -64,6 +64,17 @@ export function crearServicioAnexos({ repo, almacen }) {
     }
   }
 
+  async function conUrl(anexos) {
+    if (!almacen.urlDescarga) return anexos;
+    return Promise.all(anexos.map(async (anexo) => {
+      try {
+        return { ...anexo, urlDescarga: await almacen.urlDescarga(anexo.objetoClave, 300) };
+      } catch {
+        return anexo;
+      }
+    }));
+  }
+
   return {
     /** HU-025, HU-026: cargar un archivo al radicado. */
     async cargar(actor, radicadoId, archivo) {
@@ -103,15 +114,15 @@ export function crearServicioAnexos({ repo, almacen }) {
       return anexo;
     },
 
-    /** HU-027 */
+    /** HU-027, HU-028: la lista incluye URL prefirmada cuando el almacén la ofrece. */
     async listar(radicadoId) {
       await radicadoDe(radicadoId);
-      return repo.listar(radicadoId);
+      return conUrl(await repo.listar(radicadoId));
     },
 
     async listarDeDocumento(documentoExpedienteId) {
       await documentoDe(documentoExpedienteId);
-      return repo.listarDeDocumento(documentoExpedienteId);
+      return conUrl(await repo.listarDeDocumento(documentoExpedienteId));
     },
 
     /** HU-027, HU-028: metadatos y flujo de lectura del objeto. */

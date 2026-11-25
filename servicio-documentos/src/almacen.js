@@ -42,6 +42,11 @@ export function crearAlmacen({ endPoint, port, useSSL, accessKey, secretKey, buc
       for await (const parte of flujo) partes.push(parte);
       return Buffer.concat(partes);
     },
+    /** HU-028: URL prefirmada para visualizar o descargar sin pasar por el servicio. */
+    async urlDescarga(clave, segundos = 300) {
+      await bucketListo();
+      return cliente.presignedGetObject(bucket, clave, segundos);
+    },
     async comprobar() {
       await bucketListo();
     },

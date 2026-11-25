@@ -21,6 +21,7 @@ const campos = {
   fechaDocumento: fecha,
   folios: z.number().int('Los folios deben ser un entero').min(1, 'Los folios deben ser al menos 1').max(100000),
   entidadId: uuid('La entidad').nullable().optional(),
+  nit: z.string().trim().max(40, 'El NIT no puede superar 40 caracteres').nullable().optional(),
   carpetaId: uuid('La carpeta').nullable().optional(),
   comentarios: z.string().trim().max(2000, 'Los comentarios no pueden superar 2000 caracteres').nullable().optional(),
 };
@@ -59,8 +60,23 @@ export const esquemaFiltros = z.object({
   tamanio: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+/** Acepta los nombres del backlog (`título`, `resumen`) como alias de los de la API. */
+export function normalizar(datos) {
+  if (!datos || typeof datos !== 'object') return datos;
+  const salida = { ...datos };
+  if (salida.titulo !== undefined) {
+    salida.asunto ??= salida.titulo;
+    delete salida.titulo;
+  }
+  if (salida.resumen !== undefined) {
+    salida.comentarios ??= salida.resumen;
+    delete salida.resumen;
+  }
+  return salida;
+}
+
 export function validar(esquema, datos) {
-  const resultado = esquema.safeParse(datos);
+  const resultado = esquema.safeParse(normalizar(datos));
   if (!resultado.success) {
     const detalles = resultado.error.issues.map((i) => (i.path.length ? i.message : `Cuerpo inválido: ${i.message}`));
     throw reglaInvalida('Hay datos inválidos en la solicitud.', detalles);

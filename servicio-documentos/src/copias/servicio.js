@@ -13,13 +13,26 @@ export function crearServicioCopias({ repo, catalogos }) {
       const radicado = await repo.radicado(radicadoId);
       if (!radicado) throw noEncontrado('El radicado no existe.');
       if (radicado.estado === 'ANULADO') throw conflicto('Un radicado anulado no admite copias.');
-      if (datos.destinatarioId === actor.id) {
+      const solicitados = datos.destinatarios ?? [datos.destinatarioId];
+      if (new Set(solicitados.map((id) => id.toLowerCase())).size !== solicitados.length) {
+        throw reglaInvalida('No se puede enviar más de una copia a la misma persona.');
+      }
+      const destinatarios = solicitados;
+      if (destinatarios.some((id) => id.toLowerCase() === actor.id?.toLowerCase())) {
         throw reglaInvalida('No tiene sentido enviarte una copia a ti mismo.');
       }
-      if (!(await catalogos.usuario(datos.destinatarioId, actor.token))) {
+      const usuarios = await Promise.all(
+        destinatarios.map((id) => catalogos.usuario(id, actor.token)),
+      );
+      if (usuarios.some((usuario) => !usuario)) {
         throw reglaInvalida('El destinatario no existe o está inactivo.');
       }
-      return repo.crear({ ...datos, radicadoId }, actor);
+      const creadas = await repo.crearLote(
+        destinatarios.map((destinatarioId) => ({ radicadoId, destinatarioId, mensaje: datos.mensaje ?? null })),
+        actor,
+      );
+      // Quien envió una sola copia sigue recibiendo un objeto, como antes.
+      return datos.destinatarios ? creadas : creadas[0];
     },
 
     async bandeja(actor, consulta = {}) {
