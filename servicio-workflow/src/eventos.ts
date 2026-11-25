@@ -12,6 +12,28 @@ export interface EventoPendiente {
   actorCorreo: string | null;
   detalle: unknown;
   ocurridoEn: Date;
+  /** HU-045: viajan como campos propios del mensaje, no dentro de `detalle`. */
+  estadoAnterior?: string | null;
+  estadoNuevo?: string | null;
+  observacion?: string | null;
+}
+
+/** Sobre que consume ms-audit-infra. Separado para poder comprobarlo sin RabbitMQ. */
+export function sobreDe(e: EventoPendiente) {
+  return {
+    id: e.id,
+    tipo: e.tipo,
+    entidad: e.entidad,
+    entidadId: e.entidadId,
+    actorId: e.actorId,
+    actorCorreo: e.actorCorreo,
+    detalle: e.detalle,
+    ocurridoEn: new Date(e.ocurridoEn).toISOString(),
+    servicio: 'servicio-workflow',
+    estadoAnterior: e.estadoAnterior ?? null,
+    estadoNuevo: e.estadoNuevo ?? null,
+    observacion: e.observacion ?? null,
+  };
 }
 
 /** Lo mínimo que el publicador necesita del repositorio; así la prueba puede falsearlo. */
@@ -77,17 +99,7 @@ export class PublicadorEventos implements OnModuleInit, OnModuleDestroy {
       if (!this.canal) await this.conectar();
       const publicados: string[] = [];
       for (const e of pendientes) {
-        const sobre = {
-          id: e.id,
-          tipo: e.tipo,
-          entidad: e.entidad,
-          entidadId: e.entidadId,
-          actorId: e.actorId,
-          actorCorreo: e.actorCorreo,
-          detalle: e.detalle,
-          ocurridoEn: new Date(e.ocurridoEn).toISOString(),
-          servicio: 'servicio-workflow',
-        };
+        const sobre = sobreDe(e);
         this.canal.publish(this.config.eventos.exchange, this.config.eventos.routingKey, Buffer.from(JSON.stringify(sobre)), {
           persistent: true,
           contentType: 'application/json',

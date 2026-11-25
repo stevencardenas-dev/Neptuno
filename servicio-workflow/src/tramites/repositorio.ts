@@ -254,6 +254,7 @@ export class RepositorioTramites {
         entidad: 'tramite',
         entidadId: id,
         actor,
+        estadoNuevo: 'EN_CURSO',
         detalle: {
           tramiteId: id,
           radicadoId: datos.radicadoId,
@@ -700,11 +701,19 @@ export class RepositorioTramites {
         await this.crearTarea(cx, tarea.tramiteId, destino as FilaPaso, ahora, tramite.venceEn);
       }
 
+      const [anteriores] = await cx.query<RowDataPacket[]>(
+        `select nombre from estado_flujo where id = uuid_to_bin(?) and version_id = uuid_to_bin(?)`,
+        [tramite.estadoActualId, tramite.versionId],
+      );
+      const anterior = anteriores[0] as (RowDataPacket & { nombre: string }) | undefined;
       await registrarEvento(cx, {
         tipo: `tramite.${datos.accion.toLowerCase()}`,
         entidad: 'tramite',
         entidadId: tarea.tramiteId,
         actor,
+        estadoAnterior: anterior?.nombre ?? tramite.estadoActualId,
+        estadoNuevo: cierra ? nuevoEstado : destino.nombre,
+        observacion: datos.observacion ?? null,
         detalle: {
           tramiteId: tarea.tramiteId,
           tareaId,

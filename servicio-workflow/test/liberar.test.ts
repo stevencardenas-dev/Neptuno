@@ -32,7 +32,12 @@ function escenario(tarea: Record<string, unknown> | null) {
       return { id: TRAMITE, firmas: [], tareaAbierta: { responsables: [], acciones: [], asignadaA: null } };
     },
   };
-  return { servicio: new ServicioTramites(repo as any, {} as any, {} as any), llamadas };
+  const documentos = {
+    async radicado() { return { id: TRAMITE, codigo: '2026112400001', asunto: 'Prueba', estado: 'RADICADO', tipoDocumentalId: '', origen: 'INTERNO', areaId: '', radicadoPor: '' }; },
+    async anexos() { return []; },
+    async marcarEstado() {},
+  };
+  return { servicio: new ServicioTramites(repo as any, documentos as any, {} as any), llamadas };
 }
 
 const tomada = (asignadaA: string | null, estado = 'TOMADA') => ({ id: TAREA, tramiteId: TRAMITE, estado, asignadaA });

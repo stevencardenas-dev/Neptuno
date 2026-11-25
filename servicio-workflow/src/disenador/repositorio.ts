@@ -49,6 +49,7 @@ interface FilaVersion extends RowDataPacket {
   id: string;
   numero: number;
   estado: string;
+  slaGlobalMinutos: number | null;
 }
 
 interface FilaPaso extends RowDataPacket {
@@ -116,6 +117,7 @@ export class RepositorioDisenador {
         estadoFlujo: flujo.estado,
         version: null,
         versionEnOperacion: null,
+        slaGlobalMinutos: null,
         editable: flujo.versionActivaId === null,
         pasos: [],
         transiciones: [],
@@ -132,6 +134,7 @@ export class RepositorioDisenador {
       estadoFlujo: flujo.estado,
       version,
       versionEnOperacion: enOperacion?.numero ?? null,
+      slaGlobalMinutos: version.slaGlobalMinutos ?? null,
       editable: version.estado === 'BORRADOR',
       pasos: pasos.map((paso) => ({
         ...paso,
@@ -430,7 +433,7 @@ export class RepositorioDisenador {
       }
       if (flujo.estado === 'INACTIVO') throw conflicto('El flujo está archivado: reactívalo antes de versionarlo.');
       const [borradores] = await cx.query<FilaVersion[]>(
-        `select bin_to_uuid(v.id) as id, v.numero, v.estado from flujo_version v
+        `select bin_to_uuid(v.id) as id, v.numero, v.estado, v.sla_global_minutos as slaGlobalMinutos from flujo_version v
           where v.flujo_id = uuid_to_bin(?) and v.estado = 'BORRADOR' limit 1`,
         [flujoId],
       );
@@ -516,7 +519,7 @@ export class RepositorioDisenador {
     const flujo = await this.flujo(flujoId);
     if (!flujo) return null;
     const [filas] = await this.pool.query<RowDataPacket[]>(
-      `select bin_to_uuid(v.id) as id, v.numero, v.estado,
+      `select bin_to_uuid(v.id) as id, v.numero, v.estado, v.sla_global_minutos as slaGlobalMinutos,
               bin_to_uuid(v.creado_por) as creadoPor, v.creado_en as creadoEn,
               bin_to_uuid(v.publicado_por) as publicadoPor, v.publicado_en as publicadoEn,
               (select count(*) from estado_flujo e where e.version_id = v.id) as pasos
@@ -745,7 +748,7 @@ export class RepositorioDisenador {
   private async versionEditable(cx: PoolConnection, flujoId: string, actor: Autor): Promise<FilaVersion> {
     const flujo = await this.flujoDe(cx, flujoId);
     const [filas] = await cx.query<FilaVersion[]>(
-      `select bin_to_uuid(v.id) as id, v.numero, v.estado
+      `select bin_to_uuid(v.id) as id, v.numero, v.estado, v.sla_global_minutos as slaGlobalMinutos
          from flujo_version v
         where v.flujo_id = uuid_to_bin(?) and v.estado = 'BORRADOR'
         order by v.numero desc limit 1`,
@@ -776,7 +779,7 @@ export class RepositorioDisenador {
 
   private async versionBorradorRequerida(cx: PoolConnection, flujoId: string): Promise<FilaVersion> {
     const [filas] = await cx.query<FilaVersion[]>(
-      `select bin_to_uuid(v.id) as id, v.numero, v.estado
+      `select bin_to_uuid(v.id) as id, v.numero, v.estado, v.sla_global_minutos as slaGlobalMinutos
          from flujo_version v
         where v.flujo_id = uuid_to_bin(?) and v.estado = 'BORRADOR'
         order by v.numero desc limit 1`,
@@ -788,7 +791,7 @@ export class RepositorioDisenador {
 
   private async versionBorradorDeLectura(flujoId: string): Promise<FilaVersion | null> {
     const [filas] = await this.pool.query<FilaVersion[]>(
-      `select bin_to_uuid(v.id) as id, v.numero, v.estado
+      `select bin_to_uuid(v.id) as id, v.numero, v.estado, v.sla_global_minutos as slaGlobalMinutos
          from flujo_version v
         where v.flujo_id = uuid_to_bin(?) and v.estado = 'BORRADOR'
         order by v.numero desc limit 1`,
@@ -799,7 +802,7 @@ export class RepositorioDisenador {
 
   private async versionPorNumero(flujoId: string, numero: number): Promise<FilaVersion | null> {
     const [filas] = await this.pool.query<FilaVersion[]>(
-      `select bin_to_uuid(v.id) as id, v.numero, v.estado from flujo_version v
+      `select bin_to_uuid(v.id) as id, v.numero, v.estado, v.sla_global_minutos as slaGlobalMinutos from flujo_version v
         where v.flujo_id = uuid_to_bin(?) and v.numero = ?`,
       [flujoId, numero],
     );
@@ -808,7 +811,7 @@ export class RepositorioDisenador {
 
   private async versionPorId(id: string): Promise<FilaVersion | null> {
     const [filas] = await this.pool.query<FilaVersion[]>(
-      'select bin_to_uuid(v.id) as id, v.numero, v.estado from flujo_version v where v.id = uuid_to_bin(?)',
+      'select bin_to_uuid(v.id) as id, v.numero, v.estado, v.sla_global_minutos as slaGlobalMinutos from flujo_version v where v.id = uuid_to_bin(?)',
       [id],
     );
     return filas.length ? filas[0]! : null;

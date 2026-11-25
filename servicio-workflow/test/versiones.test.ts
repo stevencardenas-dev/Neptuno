@@ -53,6 +53,23 @@ test('configurar SLA y firma pasa por el repositorio', async () => {
   assert.equal(llamadas[1][3].requiereFirma, true);
 });
 
+test('HU-057: editar una transición valida el cambio y pasa por el repositorio', async () => {
+  const llamadas: any[] = [];
+  const repo = {
+    editarTransicion: async (...args: any[]) => llamadas.push(args),
+    grafo: async () => ({ flujoId: FLUJO, pasos: [], transiciones: [], version: null, editable: true }),
+  };
+  const servicio = new ServicioDisenador(repo as any, {} as any);
+  await servicio.editarTransicion(FLUJO, PASO, { accion: 'DEVOLVER', etiqueta: 'Corregir' }, actor);
+  assert.equal(llamadas.length, 1);
+  assert.equal(llamadas[0][1], PASO);
+  assert.deepEqual(llamadas[0][2], { accion: 'DEVOLVER', etiqueta: 'Corregir' });
+  await assert.rejects(
+    servicio.editarTransicion(FLUJO, PASO, {}, actor),
+    (error) => error instanceof ErrorApi,
+  );
+});
+
 test('un grupo exige nombre y una lista de miembros con forma de UUID', () => {
   assert.equal(esquemaGrupo.safeParse({ nombre: 'Equipo de compras' }).success, true);
   const conMiembro = esquemaGrupo.parse({ nombre: 'Equipo de compras', miembros: [uuid(7)] });

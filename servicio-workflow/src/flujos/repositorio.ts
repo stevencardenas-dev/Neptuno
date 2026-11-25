@@ -27,6 +27,9 @@ interface FilaEvento extends RowDataPacket {
   actorCorreo: string | null;
   detalle: unknown;
   ocurridoEn: Date;
+  estadoAnterior: string | null;
+  estadoNuevo: string | null;
+  observacion: string | null;
 }
 
 const COLUMNAS = `bin_to_uuid(f.id) as id,
@@ -133,7 +136,8 @@ export class RepositorioFlujos {
     const [filas] = await this.pool.query<FilaEvento[]>(
       `select bin_to_uuid(id) as id, tipo, entidad, entidad_id as entidadId,
               bin_to_uuid(actor_id) as actorId, actor_correo as actorCorreo,
-              datos as detalle, ocurrido_en as ocurridoEn
+              datos as detalle, ocurrido_en as ocurridoEn,
+              estado_anterior as estadoAnterior, estado_nuevo as estadoNuevo, observacion
          from evento_saliente
         where estado_publicacion = 'PENDIENTE'
         order by ocurrido_en asc
@@ -149,6 +153,9 @@ export class RepositorioFlujos {
       actorCorreo: fila.actorCorreo,
       detalle: fila.detalle,
       ocurridoEn: new Date(fila.ocurridoEn),
+      estadoAnterior: fila.estadoAnterior,
+      estadoNuevo: fila.estadoNuevo,
+      observacion: fila.observacion,
     }));
   }
 

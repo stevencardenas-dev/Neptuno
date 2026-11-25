@@ -23,7 +23,12 @@ function escenario() {
       return [];
     },
   };
-  return { servicio: new ServicioTramites(repo as any, {} as any, {} as any), llamadas };
+  const documentos = {
+    async radicado() { return { id: '00000000-0000-4000-8000-000000000099', codigo: '2026112400001', asunto: 'Prueba', estado: 'RADICADO', tipoDocumentalId: '', origen: 'INTERNO', areaId: '', radicadoPor: '' }; },
+    async anexos() { return []; },
+    async marcarEstado() {},
+  };
+  return { servicio: new ServicioTramites(repo as any, documentos as any, {} as any), llamadas };
 }
 
 test('los filtros vacíos no filtran y el orden por defecto es el vencimiento', () => {

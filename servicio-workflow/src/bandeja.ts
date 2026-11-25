@@ -20,6 +20,10 @@ export interface EventoNuevo {
   entidadId: string | null;
   actor: Autor;
   detalle: unknown;
+  /** HU-045: estados y observación de los cambios de estado, para la bitácora. */
+  estadoAnterior?: string | null;
+  estadoNuevo?: string | null;
+  observacion?: string | null;
 }
 
 /**
@@ -29,8 +33,9 @@ export interface EventoNuevo {
 export async function registrarEvento(cx: PoolConnection, evento: EventoNuevo): Promise<void> {
   await cx.query(
     `insert into evento_saliente
-       (id, tipo, entidad, entidad_id, actor_id, actor_correo, datos, ocurrido_en, estado_publicacion)
-     values (uuid_to_bin(?), ?, ?, ?, uuid_to_bin(?), ?, cast(? as json), utc_timestamp(6), 'PENDIENTE')`,
+       (id, tipo, entidad, entidad_id, actor_id, actor_correo, datos, estado_anterior, estado_nuevo,
+        observacion, ocurrido_en, estado_publicacion)
+     values (uuid_to_bin(?), ?, ?, ?, uuid_to_bin(?), ?, cast(? as json), ?, ?, ?, utc_timestamp(6), 'PENDIENTE')`,
     [
       randomUUID(),
       evento.tipo,
@@ -39,6 +44,9 @@ export async function registrarEvento(cx: PoolConnection, evento: EventoNuevo): 
       evento.actor.id,
       evento.actor.correo,
       JSON.stringify(evento.detalle ?? {}),
+      evento.estadoAnterior ?? null,
+      evento.estadoNuevo ?? null,
+      evento.observacion ?? null,
     ],
   );
 }
