@@ -31,4 +31,14 @@ test.describe('Uso desde el celular', () => {
       await sinDesbordeHorizontal(page)
     }
   })
+
+  test('la bandeja y los flujos se consultan desde el celular (HU-083)', async ({ page }) => {
+    await page.goto('/login')
+    await iniciarSesion(page)
+    for (const vista of ['Bandeja', 'Flujos']) {
+      await enlacesDelMenu(page).filter({ hasText: vista }).click()
+      await page.waitForLoadState('networkidle')
+      await sinDesbordeHorizontal(page)
+    }
+  })
 })

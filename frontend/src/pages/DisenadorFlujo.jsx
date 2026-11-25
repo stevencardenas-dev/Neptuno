@@ -11,9 +11,12 @@ import {
   asignarResponsable,
   crearVersionFlujo,
   asignarTiposDeFlujo,
+  configurarOperacionPaso,
+  configurarSlaGlobal,
   desactivarFlujo,
   descartarBorradorFlujo,
   editarPaso,
+  editarTransicion,
   grafoFlujo,
   marcarPaso,
   publicarFlujo,
@@ -322,11 +325,19 @@ function FormularioPaso({ grafo, paso, catalogos, guardando, error, onGuardar, o
   const [accion, setAccion] = useState('APROBAR')
   const [destino, setDestino] = useState('')
   const [etiquetaTransicion, setEtiquetaTransicion] = useState('')
+  const [slaMinutos, setSlaMinutos] = useState(paso.slaMinutos ?? '')
+  const [requiereFirma, setRequiereFirma] = useState(Boolean(paso.requiereFirma))
+  const [editandoTransicion, setEditandoTransicion] = useState(null)
+  const [transicionAccion, setTransicionAccion] = useState('')
+  const [transicionDestino, setTransicionDestino] = useState('')
+  const [transicionEtiqueta, setTransicionEtiqueta] = useState('')
 
   useEffect(() => {
     setNombre(paso.nombre)
     setDescripcion(paso.descripcion ?? '')
-  }, [paso.id, paso.nombre, paso.descripcion])
+    setSlaMinutos(paso.slaMinutos ?? '')
+    setRequiereFirma(Boolean(paso.requiereFirma))
+  }, [paso.id, paso.nombre, paso.descripcion, paso.slaMinutos, paso.requiereFirma])
 
   const salidas = grafo.transiciones.filter((transicion) => transicion.estadoOrigenId === paso.id)
   const otros = grafo.pasos.filter((otro) => otro.id !== paso.id)
@@ -393,6 +404,34 @@ function FormularioPaso({ grafo, paso, catalogos, guardando, error, onGuardar, o
         </div>
       </form>
 
+      <form
+        className="stack"
+        onSubmit={(evento) => {
+          evento.preventDefault()
+          onGuardar('operacion', {
+            slaMinutos: slaMinutos === '' ? null : Number(slaMinutos),
+            requiereFirma,
+          })
+        }}
+      >
+        <h5 className="panel-sub">Operación del paso (HU-073, HU-076)</h5>
+        <div className="field-row">
+          <label className="field">
+            <span className="k">Tiempo límite en minutos</span>
+            <input id="paso-sla" type="number" min="1" max="100000" value={slaMinutos}
+              onChange={(e) => setSlaMinutos(e.target.value)} placeholder="Sin límite" />
+          </label>
+          <label className="switch">
+            <input id="paso-requiere-firma" type="checkbox" checked={requiereFirma}
+              onChange={(e) => setRequiereFirma(e.target.checked)} />
+            <span>Exige firma electrónica para avanzar</span>
+          </label>
+        </div>
+        <button className="btn secondary sm" type="submit" disabled={guardando}>
+          Guardar operación
+        </button>
+      </form>
+
       <div className="panel-seccion">
         <h5 className="panel-sub">Salidas de este paso</h5>
         {salidas.length ? (
@@ -403,6 +442,20 @@ function FormularioPaso({ grafo, paso, catalogos, guardando, error, onGuardar, o
                 <li key={transicion.id}>
                   <span className="badge azul">{transicion.etiqueta ?? etiqueta(ACCIONES, transicion.accion)}</span>
                   <span className="muted small">→ {hacia?.nombre ?? 'paso desconocido'}</span>
+                  <button
+                    className="btn ghost sm"
+                    type="button"
+                    title="Editar la transición (HU-057)"
+                    onClick={() => {
+                      setEditandoTransicion(transicion.id)
+                      setTransicionAccion(transicion.accion)
+                      setTransicionDestino(transicion.estadoDestinoId)
+                      setTransicionEtiqueta(transicion.etiqueta ?? '')
+                    }}
+                    disabled={guardando}
+                  >
+                    <IconEditar size={14} />
+                  </button>
                   <button
                     className="btn ghost sm"
                     type="button"
@@ -419,6 +472,53 @@ function FormularioPaso({ grafo, paso, catalogos, guardando, error, onGuardar, o
         ) : (
           <p className="muted small">Este paso no lleva a ningún otro.</p>
         )}
+
+        {editandoTransicion ? (
+          <form
+            className="stack"
+            onSubmit={(evento) => {
+              evento.preventDefault()
+              onGuardar('editarTransicion', {
+                transicionId: editandoTransicion,
+                cambios: {
+                  estadoDestinoId: transicionDestino,
+                  accion: transicionAccion,
+                  etiqueta: transicionEtiqueta.trim() || null,
+                },
+              })
+              setEditandoTransicion(null)
+            }}
+          >
+            <h5 className="panel-sub">Corregir salida (HU-057)</h5>
+            <div className="field-row">
+              <label className="field">
+                <span className="k">Acción</span>
+                <select value={transicionAccion} onChange={(e) => setTransicionAccion(e.target.value)}>
+                  {ACCIONES.map((opcion) => (
+                    <option key={opcion.valor} value={opcion.valor}>{opcion.etiqueta}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span className="k">Destino</span>
+                <select value={transicionDestino} onChange={(e) => setTransicionDestino(e.target.value)} required>
+                  {otros.map((otro) => (
+                    <option key={otro.id} value={otro.id}>{otro.nombre}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <label className="field">
+              <span className="k">Texto del botón</span>
+              <input type="text" maxLength={80} value={transicionEtiqueta}
+                onChange={(e) => setTransicionEtiqueta(e.target.value)} />
+            </label>
+            <div className="row" style={{ gap: 8 }}>
+              <button className="btn secondary sm" type="submit" disabled={guardando}>Guardar salida</button>
+              <button className="btn ghost sm" type="button" onClick={() => setEditandoTransicion(null)}>Cancelar</button>
+            </div>
+          </form>
+        ) : null}
 
         {libres.length && otros.length ? (
           <form
@@ -665,6 +765,7 @@ export default function DisenadorFlujo() {
   const [nuevoPaso, setNuevoPaso] = useState(false)
   const [confirmar, setConfirmar] = useState(null)
   const [versiones, setVersiones] = useState([])
+  const [slaGlobal, setSlaGlobal] = useState('')
 
   const roles = usePeticion(() => listarRoles(), [])
   const areas = usePeticion(() => listarAreas({ soloActivas: true }), [])
@@ -688,6 +789,10 @@ export default function DisenadorFlujo() {
       })
     return () => { vigente = false }
   }, [id])
+
+  useEffect(() => {
+    setSlaGlobal(grafo?.slaGlobalMinutos ?? '')
+  }, [grafo?.slaGlobalMinutos])
 
   const catalogos = useMemo(() => {
     const nombres = new Map()
@@ -894,6 +999,8 @@ export default function DisenadorFlujo() {
               onVolver={() => setSeleccion(null)}
               onGuardar={(que, datos) => {
                 if (que === 'datos') return ejecutar(() => editarPaso(id, paso.id, datos))
+                if (que === 'operacion') return ejecutar(() => configurarOperacionPaso(id, paso.id, datos))
+                if (que === 'editarTransicion') return ejecutar(() => editarTransicion(id, datos.transicionId, datos.cambios))
                 if (que === 'tipo') return ejecutar(() => marcarPaso(id, paso.id, datos))
                 if (que === 'transicion') return ejecutar(() => agregarTransicion(id, datos))
                 if (que === 'quitarTransicion') return ejecutar(() => retirarTransicion(id, datos))
@@ -909,8 +1016,25 @@ export default function DisenadorFlujo() {
                   { k: 'Pasos', v: `${grafo.pasos.length}` },
                   { k: 'Transiciones', v: `${grafo.transiciones.length}` },
                   { k: 'Personas asignadas', v: `${grafo.pasos.reduce((total, actual) => total + actual.responsables.length, 0)}` },
+                  { k: 'Plazo global (HU-072)', v: grafo.slaGlobalMinutos ? `${grafo.slaGlobalMinutos} min` : 'Sin límite' },
                 ]}
               />
+              {!soloLectura ? (
+                <form
+                  className="field-row"
+                  onSubmit={(evento) => {
+                    evento.preventDefault()
+                    ejecutar(() => configurarSlaGlobal(id, slaGlobal === '' ? null : Number(slaGlobal)))
+                  }}
+                >
+                  <label className="field">
+                    <span className="k">Cambiar plazo global (minutos)</span>
+                    <input id="flujo-sla-global" type="number" min="1" max="100000" value={slaGlobal}
+                      onChange={(e) => setSlaGlobal(e.target.value)} placeholder="Sin límite" />
+                  </label>
+                  <button className="btn secondary sm" type="submit" disabled={guardando}>Guardar plazo</button>
+                </form>
+              ) : null}
               <p className="muted small">
                 Un flujo completo tiene un paso inicial, al menos uno final y ningún paso suelto. Cuando lo
                 esté, publícalo para ponerlo en operación.

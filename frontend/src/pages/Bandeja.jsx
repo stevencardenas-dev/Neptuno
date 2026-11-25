@@ -182,6 +182,44 @@ function AtenderTarea({ tarea, onCerrar, onHecho, puedeFirmar }) {
             ...(exigeFirma ? [{ k: 'Firma', v: yaFirmada ? 'Firmada por ti' : 'Pendiente' }] : []),
           ]} />
 
+          {tramite.documento ? (
+            <div className="dato">
+              <span className="k">Documento del trámite (HU-065)</span>
+              <KV items={[
+                { k: 'Código', v: tramite.documento.codigo },
+                { k: 'Origen', v: etiquetaOrigen(tramite.documento.origen) },
+                { k: 'Estado en documentos', v: tramite.documento.estado },
+              ]} />
+            </div>
+          ) : null}
+
+          {tramite.anexos?.length ? (
+            <div className="dato">
+              <span className="k">Anexos del radicado (HU-065)</span>
+              <ul>
+                {tramite.anexos.map((anexo) => (
+                  <li key={anexo.id}>
+                    {anexo.nombreOriginal} · {Math.ceil(anexo.tamanoBytes / 1024)} KB · {anexo.procedencia}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {tramite.firmas?.length ? (
+            <div className="dato">
+              <span className="k">Firmas aplicadas (HU-077)</span>
+              <ul>
+                {tramite.firmas.map((firma) => (
+                  <li key={firma.id}>
+                    {firma.firmanteNombre} · {formatearFechaHora(firma.firmadoEn)} ·{' '}
+                    <code>{String(firma.hashDocumento).slice(0, 12)}…</code>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
           {propia && acciones.length ? (
             <div className="field">
               <label htmlFor="tarea-observacion">Observación</label>

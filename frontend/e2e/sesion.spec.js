@@ -69,6 +69,16 @@ test.describe('Autenticación (HU-001, HU-002)', () => {
     }
   })
 
+  test('la paleta de órdenes lleva a una sección con el teclado', async ({ page }) => {
+    await iniciarSesion(page)
+    await page.getByRole('button', { name: 'Buscar una sección' }).click()
+    const buscar = page.getByRole('searchbox', { name: 'Buscar una sección' })
+    await expect(buscar).toBeFocused()
+    await buscar.fill('bitácora')
+    await page.getByRole('option', { name: /Bitácora/ }).click()
+    await expect(page).toHaveURL(/\/app\/bitacora$/)
+  })
+
   test('cerrar sesión vuelve al login y protege las páginas privadas', async ({ page }) => {
     await iniciarSesion(page)
     await page.getByRole('button', { name: 'Cerrar sesión' }).click()

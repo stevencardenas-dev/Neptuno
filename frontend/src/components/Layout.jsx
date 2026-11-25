@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { alternarTema, temaActual } from '../util/tema.js'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useSesion } from '../sesion/SesionProvider.jsx'
 import {
-  IconArchivo, IconBandeja, IconCarpeta, IconConfig, IconDocumentos, IconEscudo, IconFlujo, IconResumen,
-  IconRoles, IconSalir, IconTridente, IconUsuarios,
+  IconArchivo, IconBandeja, IconBuscar, IconCarpeta, IconConfig, IconDocumentos, IconEscudo, IconFlujo,
+  IconResumen, IconRoles, IconSalir, IconTridente, IconUsuarios,
 } from './Icons.jsx'
 
 // Cada vista con `permiso` solo se ofrece si la sesión trae ese permiso (HU-013).
@@ -68,6 +68,11 @@ const secciones = {
   '/app/configuracion': 'Administración',
 }
 
+function IconoDe({ destino }) {
+  const Icono = destino.Icono
+  return <Icono size={18} />
+}
+
 function Layout() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
@@ -82,6 +87,43 @@ function Layout() {
     .map((grupo) => ({ ...grupo, enlaces: grupo.enlaces.filter(permitido) }))
     .filter((grupo) => grupo.enlaces.length)
 
+  // Paleta de órdenes: encontrar una vista sin recorrer el menú. Es especialmente útil
+  // en un sistema con más de una decena de pantallas y en pantallas pequeñas.
+  const [paletaAbierta, setPaletaAbierta] = useState(false)
+  const [consulta, setConsulta] = useState('')
+  const [indice, setIndice] = useState(0)
+  const entrada = useRef(null)
+  const destinos = useMemo(
+    () => visibles.flatMap((g) => g.enlaces.map((enlace) => ({ ...enlace, seccion: g.titulo }))),
+    [visibles],
+  )
+  const filtrados = destinos.filter((destino) =>
+    `${destino.seccion} ${destino.label}`.toLocaleLowerCase('es').includes(consulta.toLocaleLowerCase('es')))
+
+  useEffect(() => {
+    const alPresionar = (evento) => {
+      if ((evento.ctrlKey || evento.metaKey || evento.altKey) && evento.key.toLowerCase() === 'k') {
+        evento.preventDefault()
+        setConsulta('')
+        setIndice(0)
+        setPaletaAbierta((abierta) => !abierta)
+      }
+    }
+    window.addEventListener('keydown', alPresionar)
+    return () => window.removeEventListener('keydown', alPresionar)
+  }, [])
+
+  useEffect(() => {
+    if (paletaAbierta) requestAnimationFrame(() => entrada.current?.focus())
+  }, [paletaAbierta])
+
+  useEffect(() => setIndice(0), [consulta])
+
+  function irA(destino) {
+    setPaletaAbierta(false)
+    navigate(destino.to)
+  }
+
   async function salir() {
     await cerrar()
     navigate('/login', { replace: true })
@@ -89,6 +131,7 @@ function Layout() {
 
   return (
     <div className="app">
+      <a className="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
       <aside className="sidebar" aria-label="Navegación principal">
         <Link className="sidebar-brand" to="/app">
           <span className="brand-mark" aria-hidden="true">
@@ -136,6 +179,12 @@ function Layout() {
         <header className="topbar">
           <div className="crumb">{seccion}</div>
           <div className="topbar-actions">
+            <button type="button" className="paleta-disparador" onClick={() => { setConsulta(''); setIndice(0); setPaletaAbierta(true) }}
+              aria-label="Buscar una sección" title="Buscar una sección (Ctrl+K)">
+              <IconBuscar size={16} />
+              <span>Buscar</span>
+              <kbd>Ctrl K</kbd>
+            </button>
             <button type="button" className="tema-toggle" onClick={() => setTema(alternarTema())}
               title={tema === 'oscuro' ? 'Cambiar a modo día' : 'Cambiar a modo noche'}
               aria-label={tema === 'oscuro' ? 'Cambiar a modo día' : 'Cambiar a modo noche'}>
@@ -147,10 +196,56 @@ function Layout() {
           </div>
         </header>
 
-        <main className="content">
+        <main className="content" id="contenido-principal">
           <Outlet />
         </main>
       </div>
+
+      {paletaAbierta ? (
+        <div className="paleta-backdrop" role="dialog" aria-modal="true" aria-label="Ir a una sección"
+          onClick={() => setPaletaAbierta(false)}>
+          <div className="paleta" onClick={(evento) => evento.stopPropagation()}>
+            <div className="paleta-campo">
+              <IconBuscar size={19} />
+              <input ref={entrada} type="search" value={consulta} placeholder="Ir a radicación, bandeja, bitácora…"
+                aria-label="Buscar una sección"
+                onChange={(evento) => setConsulta(evento.target.value)}
+                onKeyDown={(evento) => {
+                  if (evento.key === 'ArrowDown') {
+                    evento.preventDefault()
+                    setIndice((actual) => Math.min(actual + 1, filtrados.length - 1))
+                  } else if (evento.key === 'ArrowUp') {
+                    evento.preventDefault()
+                    setIndice((actual) => Math.max(actual - 1, 0))
+                  } else if (evento.key === 'Enter' && filtrados[indice]) {
+                    evento.preventDefault()
+                    irA(filtrados[indice])
+                  } else if (evento.key === 'Escape') {
+                    setPaletaAbierta(false)
+                  }
+                }} />
+              <kbd>Esc</kbd>
+            </div>
+            <div className="paleta-resultados" role="listbox" aria-label="Secciones disponibles">
+              {filtrados.length ? filtrados.map((destino, posicion) => (
+                <button key={destino.to} type="button" role="option" aria-selected={posicion === indice}
+                  className={`paleta-opcion${posicion === indice ? ' activa' : ''}`}
+                  onMouseEnter={() => setIndice(posicion)} onClick={() => irA(destino)}>
+                  <IconoDe destino={destino} />
+                  <span><strong>{destino.label}</strong><small>{destino.seccion}</small></span>
+                </button>
+              )) : (
+                <p className="paleta-vacia">No hay secciones que coincidan con «{consulta}».</p>
+              )}
+            </div>
+            <div className="paleta-pie">
+              <span><kbd>↑</kbd><kbd>↓</kbd> para elegir</span>
+              <span><kbd>↵</kbd> para abrir</span>
+              <span>{filtrados.length} secciones</span>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }

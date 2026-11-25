@@ -185,6 +185,20 @@ export function firmasDeTramite(id) {
   return peticion(`/tramites/${id}/firmas`, { base: BASE_WORKFLOW })
 }
 
+/** HU-072: plazo global del trámite; null quita el límite. */
+export function configurarSlaGlobal(id, slaGlobalMinutos) {
+  return peticion(`/flujos/${id}/sla-global`, {
+    metodo: 'PUT', cuerpo: { slaGlobalMinutos }, base: BASE_WORKFLOW,
+  })
+}
+
+/** HU-073, HU-076: plazo del paso y firma obligatoria antes de avanzar. */
+export function configurarOperacionPaso(id, pasoId, datos) {
+  return peticion(`/flujos/${id}/estados/${pasoId}/operacion`, {
+    metodo: 'PATCH', cuerpo: datos, base: BASE_WORKFLOW,
+  })
+}
+
 /** HU-069: grupos de trabajo que pueden atender un paso. */
 export function listarGrupos() {
   return peticion('/grupos', { base: BASE_WORKFLOW })

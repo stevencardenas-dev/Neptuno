@@ -63,6 +63,7 @@ export const IconEditar = (p) => (
 export const IconCheck = (p) => (<Svg {...p}><path d="M5 12.5l4.5 4.5L19 6.5" /></Svg>)
 export const IconCerrar = (p) => (<Svg {...p}><path d="M6 6l12 12M18 6L6 18" /></Svg>)
 export const IconFiltro = (p) => (<Svg {...p}><path d="M3 5h18l-7 8v5l-4 2v-7z" /></Svg>)
+export const IconBuscar = (p) => (<Svg {...p}><circle cx="10.6" cy="10.6" r="6.4" /><path d="m15.4 15.4 4.6 4.6" /></Svg>)
 export const IconEscudo = (p) => (
   <Svg {...p}><path d="M12 3l7 2.8v5.4c0 4.3-2.9 8.1-7 9.6-4.1-1.5-7-5.3-7-9.6V5.8z" /></Svg>
 )

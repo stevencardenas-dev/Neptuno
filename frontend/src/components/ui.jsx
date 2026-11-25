@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { iniciales } from '../util/formato.js'
 import { IconCerrar } from './Icons.jsx'
 
@@ -63,18 +63,44 @@ export function Note({ children, tono = 'azul', icono }) {
 
 /* Modal genérico */
 export function Modal({ open, title, sub, onClose, children, footer, ancho }) {
-  // Escape cierra el modal, como se espera de cualquier diálogo.
+  const caja = useRef(null)
+  // Escape cierra el diálogo; Tab se queda dentro mientras esté abierto y al cerrar
+  // el foco vuelve a quien lo abrió. Así el modal también se puede usar con teclado.
   useEffect(() => {
     if (!open) return undefined
-    const alPresionar = (e) => { if (e.key === 'Escape') onClose?.() }
+    const anterior = document.activeElement
+    const enfocables = () => [...caja.current.querySelectorAll(
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href]',
+    )]
+    requestAnimationFrame(() => (enfocables()[0] ?? caja.current)?.focus())
+    const alPresionar = (e) => {
+      if (e.key === 'Escape') {
+        onClose?.()
+      } else if (e.key === 'Tab') {
+        const elementos = enfocables()
+        if (!elementos.length) return
+        const primero = elementos[0]
+        const ultimo = elementos[elementos.length - 1]
+        if (e.shiftKey && document.activeElement === primero) {
+          e.preventDefault()
+          ultimo.focus()
+        } else if (!e.shiftKey && document.activeElement === ultimo) {
+          e.preventDefault()
+          primero.focus()
+        }
+      }
+    }
     window.addEventListener('keydown', alPresionar)
-    return () => window.removeEventListener('keydown', alPresionar)
+    return () => {
+      window.removeEventListener('keydown', alPresionar)
+      anterior?.focus?.()
+    }
   }, [open, onClose])
 
   if (!open) return null
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
-      <div className="modal" style={ancho ? { width: ancho } : undefined} onClick={(e) => e.stopPropagation()}>
+      <div ref={caja} tabIndex={-1} className="modal" style={ancho ? { width: ancho } : undefined} onClick={(e) => e.stopPropagation()}>
         <header className="modal-head">
           <div>
             <h3>{title}</h3>

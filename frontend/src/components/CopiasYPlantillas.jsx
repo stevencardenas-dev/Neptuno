@@ -24,6 +24,7 @@ import { IconAdjuntar, IconInfo } from './Icons.jsx'
 function ModalCopia({ radicado, onCerrar, onEnviada }) {
   const usuarios = usePeticion(() => listarUsuarios({ estado: 'ACTIVO', tamano: 100 }), [])
   const [destinatarioId, setDestinatarioId] = useState('')
+  const [destinatarios, setDestinatarios] = useState([])
   const [mensaje, setMensaje] = useState('')
   const [error, setError] = useState(null)
   const [guardando, setGuardando] = useState(false)
@@ -34,7 +35,7 @@ function ModalCopia({ radicado, onCerrar, onEnviada }) {
     setError(null)
     try {
       await enviarCopia(radicado.id, {
-        destinatarioId,
+        ...(destinatarios.length ? { destinatarios } : { destinatarioId }),
         ...(mensaje.trim() ? { mensaje: mensaje.trim() } : {}),
       })
       onEnviada()
@@ -53,8 +54,9 @@ function ModalCopia({ radicado, onCerrar, onEnviada }) {
       onClose={onCerrar}
       footer={[
         <button key="c" className="btn secondary" type="button" onClick={onCerrar}>Cancelar</button>,
-        <button key="e" className="btn" type="submit" form="form-copia" disabled={guardando || !destinatarioId}>
-          {guardando ? 'Enviando…' : 'Enviar copia'}
+        <button key="e" className="btn" type="submit" form="form-copia"
+          disabled={guardando || !(destinatarios.length || destinatarioId)}>
+          {guardando ? 'Enviando…' : destinatarios.length > 1 ? `Enviar ${destinatarios.length} copias` : 'Enviar copia'}
         </button>,
       ]}
     >
@@ -67,6 +69,26 @@ function ModalCopia({ radicado, onCerrar, onEnviada }) {
               <option key={usuario.id} value={usuario.id}>{usuario.nombre} · {usuario.correo}</option>
             ))}
           </select>
+          <button className="btn ghost sm" type="button" disabled={!destinatarioId
+            || destinatarios.includes(destinatarioId)}
+            onClick={() => {
+              setDestinatarios((actuales) => [...actuales, destinatarioId])
+              setDestinatarioId('')
+            }}>
+            Agregar destinatario
+          </button>
+          {destinatarios.length ? (
+            <div className="row wrap">
+              {destinatarios.map((id) => (
+                <span className="badge gris" key={id}>
+                  {usuarios.datos?.contenido?.find((u) => u.id === id)?.correo ?? id.slice(0, 8)}
+                  <button className="btn-link" type="button" aria-label="Quitar destinatario"
+                    onClick={() => setDestinatarios((actuales) => actuales.filter((d) => d !== id))}>×</button>
+                </span>
+              ))}
+            </div>
+          ) : null}
+          <p className="muted small">Puedes agregar varias personas y enviarles todas las copias a la vez.</p>
         </div>
         <div className="field">
           <label htmlFor="copia-mensaje">Mensaje</label>
