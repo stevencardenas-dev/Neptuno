@@ -54,6 +54,7 @@ function Login() {
     <div className="auth">
       <section className="auth-panel">
         <div className="card auth-card">
+          <img className="logo-cliente logo-cliente-login" src="/logo-la-mejor.png" alt="La Mejor" />
           <div className="auth-marca">
             <span className="brand-mark" aria-hidden="true"><IconTridente size={22} /></span>
             <div>

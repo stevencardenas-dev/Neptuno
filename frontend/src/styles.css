@@ -8,55 +8,40 @@
      · La jerarquía la marcan el borde, el espacio y el peso tipográfico.
    ============================================================ */
 
-/* Tipografías servidas desde el propio sitio. Cargarlas desde Google expondría
-   la IP de cada funcionario y dejaría el aspecto en manos de un tercero. */
-@font-face {
-  font-family: 'Source Sans 3';
-  src: url('/fuentes/source-sans-3-latin.woff2') format('woff2');
-  font-weight: 200 800;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Source Serif 4';
-  src: url('/fuentes/source-serif-4-600-latin.woff2') format('woff2');
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
+/* Plus Jakarta Sans se sirve desde node_modules (@fontsource-variable), es decir, desde este origen. */
 
 :root {
   color-scheme: light;
 
   /* Superficies */
-  --fondo: #f4f5f7;
+  --fondo: #fefcf7;
   --papel: #ffffff;
-  --papel-2: #f7f8fa;
-  --papel-3: #eef0f4;
+  --papel-2: #faf8f4;
+  --papel-3: #f0ebe0;
 
   /* Bordes */
-  --borde: #e3e6ea;
-  --borde-2: #ced3da;
-  --borde-fuerte: #aab2bc;
+  --borde: #ece6da;
+  --borde-2: #e0d8cc;
+  --borde-fuerte: #b9ad9a;
 
   /* Texto */
-  --texto: #141a21;
-  --texto-2: #4a545f;
-  --texto-3: #6d7783;
+  --texto: #1a1a2e;
+  --texto-2: #3d3d4d;
+  --texto-3: #6b6b78;
 
   /* Marca: el azul institucional. Un solo acento, sin variantes de moda. */
-  --azul: #1b4b8f;
-  --azul-2: #2f6db8;
-  --azul-oscuro: #14386b;
-  --azul-tenue: #eaf1f9;
-  --azul-borde: #c2d5ea;
+  --azul: #254092;
+  --azul-2: #3a56b0;
+  --azul-oscuro: #192d6b;
+  --azul-tenue: #e8ecf7;
+  --azul-borde: #c5cfed;
 
   /* El rojo está reservado: riesgo, error, acción destructiva. Jamás adorno. */
-  --rojo: #b42318;
-  --rojo-2: #d6453a;
-  --rojo-oscuro: #8e1a11;
-  --rojo-tenue: #fdecea;
-  --rojo-borde: #f0c2bd;
+  --rojo: #e42332;
+  --rojo-2: #ee4b57;
+  --rojo-oscuro: #c41e2a;
+  --rojo-tenue: #fde8ea;
+  --rojo-borde: #f6bcc1;
 
   --blanco: #ffffff;
 
@@ -64,24 +49,29 @@
   --exito: #1a7f4b;
   --exito-tenue: #e9f6ee;
   --aviso: #8a6100;
-  --aviso-tenue: #fdf4e3;
+  --aviso-tenue: #fdf3dc;
   --info: #1a6fa8;
   --info-tenue: #e9f3fa;
 
   /* Radios contenidos: un panel administrativo no es una app de consumo. */
-  --r-sm: 4px;
-  --r: 6px;
-  --r-lg: 8px;
-  --r-xl: 10px;
+  --r-sm: 8px;
+  --r: 10px;
+  --r-lg: 16px;
+  --r-xl: 24px;
+  --r-pildora: 999px;
+  --dorado: #c9960a;
+  --dorado-tenue: #fdf3dc;
 
   /* Sombra: solo para lo que de verdad flota sobre el contenido (modales). */
-  --sombra-flotante: 0 12px 32px rgba(16, 24, 40, 0.16);
-  --anillo: rgba(27, 75, 143, 0.18);
+  --sombra-flotante: 0 16px 40px rgba(26, 26, 46, 0.14), 0 6px 16px rgba(26, 26, 46, 0.07);
+  --sombra-tarjeta: 0 4px 12px rgba(26, 26, 46, 0.06), 0 2px 4px rgba(26, 26, 46, 0.04);
+  --sombra-azul: 0 8px 28px rgba(37, 64, 146, 0.22);
+  --anillo: rgba(37, 64, 146, 0.18);
 
   /* Tipografía: una serif para los títulos (registro documental, oficial) y
      una sans humanista para los datos. Española cubierta por el subconjunto latino. */
-  --fuente: 'Source Sans 3', 'Segoe UI', system-ui, sans-serif;
-  --fuente-titulo: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+  --fuente: 'Plus Jakarta Sans Variable', 'DM Sans', system-ui, sans-serif;
+  --fuente-titulo: 'Plus Jakarta Sans Variable', 'DM Sans', system-ui, sans-serif;
   --fuente-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
   --transicion: 120ms ease;
@@ -116,26 +106,26 @@
 :root[data-tema='oscuro'] {
   color-scheme: dark;
 
-  --fondo: #0f1318;
-  --papel: #171c23;
-  --papel-2: #1c222a;
-  --papel-3: #232a33;
+  --fondo: #0e1226;
+  --papel: #161b36;
+  --papel-2: #1b2142;
+  --papel-3: #232a52;
 
-  --borde: #2a323c;
-  --borde-2: #363f4b;
-  --borde-fuerte: #4d5866;
+  --borde: #2a3160;
+  --borde-2: #363e72;
+  --borde-fuerte: #5560a0;
 
-  --texto: #e6e9ed;
-  --texto-2: #b0b8c2;
-  --texto-3: #8a94a0;
+  --texto: #eef0fa;
+  --texto-2: #b9bfdc;
+  --texto-3: #8e96bd;
 
-  --azul: #4f8ee0;
-  --azul-2: #7aaaf0;
-  --azul-oscuro: #3a76c4;
-  --azul-tenue: #172a45;
-  --azul-borde: #2c4a75;
+  --azul: #6f89e8;
+  --azul-2: #93a8f2;
+  --azul-oscuro: #566fd0;
+  --azul-tenue: #1d2750;
+  --azul-borde: #34428a;
 
-  --rojo: #f0645a;
+  --rojo: #f2515e;
   --rojo-2: #f58077;
   --rojo-oscuro: #d94a40;
   --rojo-tenue: #3a1b19;
@@ -1430,3 +1420,67 @@ textarea:-webkit-autofill:focus {
   .paleta-backdrop { padding: 6vh 10px 10px; }
   .paleta-pie { flex-wrap: wrap; gap: 8px 14px; }
 }
+
+
+/* ============================================================
+   Identidad "La Mejor": píldoras, esquinas generosas, azul cobalto
+   con acento rojo y un toque de dorado. Esta capa va al final para
+   pisar las reglas planas anteriores sin tocar cada pantalla.
+   ============================================================ */
+
+h1, h2 { font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+h3, h4 { font-weight: 700; letter-spacing: -0.01em; }
+.stat-value { font-weight: 800; letter-spacing: -0.03em; }
+
+/* Botones en píldora: primario rojo (la acción), secundario azul. */
+.btn { border-radius: var(--r-pildora); padding: 10px 22px; font-weight: 700; background: var(--rojo); border-color: var(--rojo); }
+.btn:hover { background: var(--rojo-oscuro); border-color: var(--rojo-oscuro); box-shadow: 0 6px 18px rgba(228, 35, 50, 0.25); }
+.btn.secondary { background: var(--papel); border-color: var(--azul-borde); color: var(--azul); }
+.btn.secondary:hover { background: var(--azul-tenue); border-color: var(--azul); box-shadow: none; }
+.btn.ghost { border-radius: var(--r-pildora); }
+.btn.danger { background: var(--rojo-oscuro); border-color: var(--rojo-oscuro); }
+.btn.sm { padding: 6px 14px; }
+.btn:focus-visible { outline: 3px solid var(--azul-borde); outline-offset: 2px; }
+
+/* Tarjetas: más aire, esquina grande y sombra cálida suave. */
+.card, .stat { border-radius: var(--r-lg); box-shadow: var(--sombra-tarjeta); border-color: var(--borde); }
+.card-head { border-radius: var(--r-lg) var(--r-lg) 0 0; background: var(--papel-2); }
+.stat { padding: 18px 20px; position: relative; overflow: hidden; }
+.stat::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--azul); opacity: 0.9; }
+.stat-enlace:hover .stat { box-shadow: var(--sombra-azul); border-color: var(--azul-borde); }
+.badge { border-radius: var(--r-pildora); padding: 3px 11px; }
+input[type='text'], input[type='email'], input[type='date'], input[type='password'],
+input[type='number'], input[type='search'], select, textarea { border-radius: var(--r); }
+input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--anillo); }
+
+/* Menú lateral: azul marino profundo con activo en píldora, como la barra de La Mejor. */
+.sidebar { background: var(--azul-oscuro); border-right: 0; color: #fff; }
+.sidebar .brand-text strong, .sidebar-brand { color: #fff; }
+.sidebar .brand-text small, .sidebar-section { color: rgba(255, 255, 255, 0.55); }
+.sidebar-brand { border-bottom: 1px solid rgba(255, 255, 255, 0.12); margin-bottom: 6px; padding-bottom: 16px; }
+.brand-mark { background: var(--rojo); border-radius: 50% 50% 50% 14px; box-shadow: 0 4px 12px rgba(228, 35, 50, 0.4); }
+.sidebar-nav a, .sidebar-salir { border-radius: var(--r-pildora); padding: 9px 14px; color: rgba(255, 255, 255, 0.78); font-weight: 600; }
+.sidebar-nav a:hover, .sidebar-salir:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.sidebar-nav a.active { background: #fff; color: var(--azul-oscuro); }
+.sidebar-user strong { color: #fff; }
+.sidebar-user small { color: rgba(255, 255, 255, 0.6); }
+:root[data-tema='oscuro'] .sidebar { background: #0a0e20; border-right: 1px solid var(--borde); }
+:root[data-tema='oscuro'] .sidebar-nav a.active { background: var(--azul); color: #fff; }
+
+/* Barra superior limpia con un filete tricolor sutil. */
+.topbar { border-bottom: 0; box-shadow: 0 1px 0 var(--borde); background: color-mix(in srgb, var(--papel) 92%, transparent); backdrop-filter: blur(8px); }
+.topbar .crumb { color: var(--rojo); }
+
+/* Login: cobalto de fondo y tarjeta grande con filete dorado. */
+.auth { background: radial-gradient(1200px 500px at 85% -10%, rgba(228, 35, 50, 0.22), transparent 60%), linear-gradient(160deg, var(--azul-oscuro), var(--azul)); }
+.auth-card { border-radius: var(--r-xl); border-top: 0; box-shadow: var(--sombra-flotante); padding: 32px; background: var(--papel); position: relative; }
+.auth-card::before { content: ''; position: absolute; top: 0; left: 32px; right: 32px; height: 4px; border-radius: 0 0 4px 4px; background: linear-gradient(90deg, var(--rojo) 0 33%, var(--dorado) 33% 66%, var(--azul) 66%); }
+.auth-card h1 { font-size: 1.9rem; }
+
+/* Logo del cliente (La Mejor): derecha de la barra superior y cabecera del login. */
+.logo-cliente { height: 40px; width: auto; margin-left: 6px; object-fit: contain; }
+.topbar { min-height: 60px; }
+.logo-cliente-login { display: block; height: 76px; margin: 0 auto 14px; }
+
+.auth-card { overflow: hidden; }
+.auth-card::before { left: 0; right: 0; border-radius: 0; }

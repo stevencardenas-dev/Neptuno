@@ -193,6 +193,7 @@ function Layout() {
             <span className="badge gris" title={`Permisos vigentes: ${sesion?.permisos?.length ?? 0}`}>
               <IconEscudo size={13} /> {sesion?.rolPrincipal ?? 'Sin rol'}
             </span>
+            <img className="logo-cliente" src="/logo-la-mejor.png" alt="La Mejor" />
           </div>
         </header>
 
