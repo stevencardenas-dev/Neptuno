@@ -8,7 +8,7 @@ import { formatearFecha } from '../../util/formato.js'
 import {
   IconBandeja, IconCarpeta, IconDocumentos, IconEscudo, IconFlecha, IconArchivo, IconPerfil,
 } from '../../components/Icons.jsx'
-import { AccionConTecla, fechaDeHoy, permitidas } from './comun.jsx'
+import { AccionConTecla, Plasma, fechaDeHoy, permitidas } from './comun.jsx'
 
 const RADIO = 52
 const CIRCUNFERENCIA = 2 * Math.PI * RADIO
@@ -96,6 +96,7 @@ export default function PanelOperativo() {
 
       <div className="pn-principal">
         <header className="pn-saludo">
+          <Plasma suave />
           <span className="pn-fecha">{fechaDeHoy()}</span>
           <h1>{primerNombre ? `Buen día, ${primerNombre}` : 'Buen día'}</h1>
           <p>{sesion?.area ?? 'Sin área'}</p>

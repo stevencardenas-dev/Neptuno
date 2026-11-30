@@ -1902,7 +1902,7 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--anillo);
 .pn-hero > :not(.pn-plasma):not(svg) { position: relative; z-index: 1; }
 .pn-hero-texto, .pn-hero-cifra { text-shadow: 0 1px 3px rgba(8, 12, 32, 0.5), 0 0 14px rgba(8, 12, 32, 0.45); }
 .pn-hero p { opacity: 1; }
-.pn-plasma { position: absolute; inset: 0; z-index: 0; container-type: size; pointer-events: none; filter: url(#pn-goo) drop-shadow(0 0 26px rgba(228, 35, 50, 0.4)); opacity: 0.82; }
+.pn-plasma { position: absolute; inset: 0; z-index: 0; container-type: size; pointer-events: none; filter: url(#pn-goo) blur(9px); opacity: 0.8; }
 .pn-grupo { position: absolute; left: 50%; top: 50%; width: 0; height: 0; animation-duration: var(--t); animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-direction: alternate; animation-delay: var(--ret, 0s); }
 .pn-gota { position: absolute; display: block; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); border-radius: 50%; background: radial-gradient(circle at 35% 32%, #f0424f 0%, #cf1f2d 52%, #a3121d 100%); }
 .pn-gota.sat { animation-duration: var(--t); animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-delay: var(--ret, 0s); }
@@ -1928,3 +1928,9 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--anillo);
   .pn-grupo, .pn-gota.sat { animation: none; }
   .g1 { transform: translate(34cqw, -12cqh); } .g2 { transform: translate(-36cqw, 20cqh); } .g3 { transform: translate(4cqw, 30cqh); }
 }
+
+/* Variante suave, para fondos claros: más tenue, con una gota azul que se mezcla con las rojas. */
+.pn-plasma.suave { filter: url(#pn-goo) blur(12px); opacity: 0.42; }
+.pn-plasma.suave .g2 .pn-gota { background: radial-gradient(circle at 35% 32%, #5b7ee0 0%, #254092 60%, #192d6b 100%); }
+.pn-saludo { position: relative; overflow: hidden; padding: 22px 28px; border: 1px solid var(--borde); border-radius: 30px 30px 8px 30px; background: var(--papel); }
+.pn-saludo > :not(.pn-plasma):not(svg) { position: relative; z-index: 1; }

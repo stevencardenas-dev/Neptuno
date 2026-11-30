@@ -10,7 +10,7 @@ import { useAtajosDeRuta } from '../../util/atajos.js'
 import { etiquetaAccion } from '../../util/bitacora.js'
 import { formatearFechaHora } from '../../util/formato.js'
 import { IconArchivo, IconConfig, IconEscudo, IconFlecha, IconFlujo, IconInfo, IconRoles, IconUsuarios } from '../../components/Icons.jsx'
-import { AccionConTecla, fechaDeHoy, permitidas, usarMetrica, valorMetrica } from './comun.jsx'
+import { AccionConTecla, Plasma, fechaDeHoy, permitidas, usarMetrica, valorMetrica } from './comun.jsx'
 
 const ACCIONES = [
   { tecla: 'U', label: 'Nuevo usuario', to: '/app/usuarios?nuevo=1', permiso: 'usuarios:crear', Icono: IconUsuarios },
@@ -20,42 +20,6 @@ const ACCIONES = [
   { tecla: 'O', label: 'Respaldos y rendimiento', to: '/app/operacion', permisos: ['respaldos:administrar', 'rendimiento:consultar'], Icono: IconConfig },
   { tecla: 'P', label: 'Parámetros', to: '/app/configuracion', permiso: 'catalogos:consultar', Icono: IconArchivo },
 ]
-
-/**
- * Mancha roja que se mueve sola por la banda, como una lámpara de plasma: gotas que viajan
- * cada una a su ritmo, se funden al cruzarse y se separan en fragmentos. La fusión sale de un
- * filtro SVG que "pega" los bordes (desenfoque + contraste del canal alfa). Es decoración:
- * no se anuncia y se queda quieta si la persona pidió reducir el movimiento.
- */
-function Plasma() {
-  return (
-    <>
-      <svg width="0" height="0" aria-hidden="true" focusable="false" style={{ position: 'absolute' }}>
-        <defs>
-          <filter id="pn-goo" x="-10%" y="-30%" width="120%" height="160%" colorInterpolationFilters="sRGB">
-            <feGaussianBlur in="SourceGraphic" stdDeviation="11" result="difuso" />
-            <feColorMatrix in="difuso" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -10" />
-          </filter>
-        </defs>
-      </svg>
-      <div className="pn-plasma" aria-hidden="true">
-        <div className="pn-grupo g1">
-          <i className="pn-gota" style={{ '--d': '170px' }} />
-          <i className="pn-gota sat s1" style={{ '--d': '64px' }} />
-          <i className="pn-gota sat s2" style={{ '--d': '44px' }} />
-        </div>
-        <div className="pn-grupo g2">
-          <i className="pn-gota" style={{ '--d': '120px' }} />
-          <i className="pn-gota sat s3" style={{ '--d': '52px' }} />
-        </div>
-        <div className="pn-grupo g3">
-          <i className="pn-gota" style={{ '--d': '84px' }} />
-          <i className="pn-gota sat s4" style={{ '--d': '38px' }} />
-        </div>
-      </div>
-    </>
-  )
-}
 
 /** Versión del panel para quien administra el sistema: control de accesos, parámetros y auditoría. */
 export default function PanelAdmin() {
