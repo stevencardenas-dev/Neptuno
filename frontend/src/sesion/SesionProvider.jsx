@@ -64,7 +64,8 @@ export function SesionProvider({ children }) {
       actualizarSesion: (nueva) => {
         const actual = leerSesion()
         if (!actual) return
-        const siguiente = { ...actual, sesion: { ...actual.sesion, ...nueva } }
+        // El servicio omite los campos nulos (p. ej. la foto quitada): se reemplaza la sesión entera, no se mezcla.
+        const siguiente = { ...actual, sesion: nueva }
         guardarSesion(siguiente)
         setGuardada(siguiente)
       },
