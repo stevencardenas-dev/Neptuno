@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import Filtros from '../components/Filtros.jsx'
-import { Card, KV, Modal, Note, PageHead } from '../components/ui.jsx'
+import { BotonActualizar, Card, KV, Modal, Note, PageHead } from '../components/ui.jsx'
 import { usePeticion } from '../api/usePeticion.js'
 import { consultarTramite, ejecutarTarea, firmarTarea, liberarTarea, listarBandeja, tomarTarea } from '../api/workflow.js'
 import { listarTiposDocumentales } from '../api/catalogos.js'
@@ -332,9 +332,7 @@ export default function Bandeja() {
         title="Bandeja de entrada"
         sub="Tareas de los flujos que esperan una decisión tuya: aprobar, enviar al siguiente paso, devolver o cancelar."
         actions={[
-          <button key="r" className="btn secondary" type="button" disabled={bandeja.cargando} onClick={bandeja.recargar}>
-            Actualizar
-          </button>,
+          <BotonActualizar key="r" cargando={bandeja.cargando} onClick={bandeja.recargar} />,
         ]}
       />
 

@@ -1656,3 +1656,15 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--anillo);
 
 .filtros-buscar { flex: 1 1 260px; max-width: 380px; }
 .filtros-buscar input { width: 100%; }
+
+/* Botón Actualizar: círculo con la rueda de flechas. Da una vuelta al pulsarlo y gira sin parar mientras carga. */
+.btn-actualizar { width: 40px; height: 40px; border-radius: 50%; color: var(--azul); }
+.btn-actualizar:hover:not(:disabled) { border-color: var(--azul-borde); background: var(--azul-tenue); }
+.btn-actualizar:disabled { cursor: progress; opacity: 1; }
+.btn-actualizar-rueda { display: grid; place-items: center; }
+.btn-actualizar.girando .btn-actualizar-rueda { animation: actualizar-vuelta 0.7s cubic-bezier(0.4, 0, 0.2, 1); }
+.btn-actualizar.cargando .btn-actualizar-rueda { animation: actualizar-vuelta 0.9s linear infinite; }
+@keyframes actualizar-vuelta { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .btn-actualizar.girando .btn-actualizar-rueda, .btn-actualizar.cargando .btn-actualizar-rueda { animation: none; }
+}

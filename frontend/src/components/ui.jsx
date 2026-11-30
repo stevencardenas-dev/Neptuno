@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { iniciales } from '../util/formato.js'
 import { esTeclaLibre } from '../util/atajos.js'
-import { IconCerrar } from './Icons.jsx'
+import { IconActualizar, IconCerrar } from './Icons.jsx'
 
 /* Encabezado de vista */
 export function PageHead({ title, sub, actions }) {
@@ -40,6 +40,27 @@ export function PageHead({ title, sub, actions }) {
       </div>
       {actions ? <div className="page-actions" ref={acciones}>{actions}</div> : null}
     </div>
+  )
+}
+
+/* Botón Actualizar: una rueda de flechas en ciclo que da una vuelta al pulsarla y
+   sigue girando mientras `cargando` sea verdadero. */
+export function BotonActualizar({ onClick, cargando = false, titulo = 'Actualizar' }) {
+  const [girando, setGirando] = useState(false)
+  return (
+    <button
+      type="button"
+      className={`icon-btn btn-actualizar${girando ? ' girando' : ''}${cargando ? ' cargando' : ''}`}
+      title={titulo}
+      aria-label={titulo}
+      aria-busy={cargando}
+      disabled={cargando}
+      onClick={() => { setGirando(true); onClick?.() }}
+    >
+      <span className="btn-actualizar-rueda" onAnimationEnd={() => setGirando(false)}>
+        <IconActualizar size={18} />
+      </span>
+    </button>
   )
 }
 

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Card, KV, Modal, Note, PageHead, Stat } from '../components/ui.jsx'
+import { BotonActualizar, Card, KV, Modal, Note, PageHead, Stat } from '../components/ui.jsx'
 import { usePeticion } from '../api/usePeticion.js'
 import {
   capturarRendimiento,
@@ -364,9 +364,7 @@ function Rendimiento() {
       <div className="row between">
         <span className="muted small">Medición desde el arranque del servicio de auditoría</span>
         <div className="row">
-          <button className="btn ghost sm" type="button" onClick={() => { vivo.recargar(); pruebas.recargar(); capturas.recargar() }}>
-            Actualizar
-          </button>
+          <BotonActualizar onClick={() => { vivo.recargar(); pruebas.recargar(); capturas.recargar() }} />
           <button className="btn secondary sm" type="button" disabled={guardando} onClick={capturar}>
             {guardando ? 'Guardando…' : 'Guardar captura'}
           </button>
@@ -465,9 +463,7 @@ export default function Operacion() {
         title="Operación"
         sub="Copias de seguridad y su restauración, más los tiempos de respuesta frente al límite de 2 segundos."
         actions={[
-          <button key="r" className="btn secondary" type="button" onClick={() => setVersion((v) => v + 1)}>
-            Actualizar
-          </button>,
+          <BotonActualizar key="r" onClick={() => setVersion((v) => v + 1)} />,
         ]}
       />
 

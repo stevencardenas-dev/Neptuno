@@ -151,3 +151,13 @@ export const IconLuna = (p) => (
     <path fill="none" d="M17.5 3.5v2.4M16.3 4.7h2.4" />
   </Svg>
 )
+
+/* Dos flechas en ciclo: la rueda del botón Actualizar. */
+export const IconActualizar = (p) => (
+  <Svg {...p} strokeWidth="2">
+    <path d="M20 11.5A8 8 0 0 0 5.6 7.2L4 9" />
+    <path d="M4 4.5V9h4.5" />
+    <path d="M4 12.5a8 8 0 0 0 14.4 4.3L20 15" />
+    <path d="M20 19.5V15h-4.5" />
+  </Svg>
+)

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import Filtros from '../components/Filtros.jsx'
-import { Card, Note, PageHead } from '../components/ui.jsx'
+import { BotonActualizar, Card, Note, PageHead } from '../components/ui.jsx'
 import { usePeticion } from '../api/usePeticion.js'
 import { bandejaDeCopias, marcarCopiaLeida } from '../api/documentos.js'
 import { formatearFechaHora } from '../util/formato.js'
@@ -44,9 +44,7 @@ export default function Copias() {
         title="Copias recibidas"
         sub="Radicados que otras personas compartieron contigo. Una copia es informativa: no entra en tu bandeja de tareas ni cambia el documento."
         actions={[
-          <button key="r" className="btn secondary" type="button" disabled={lista.cargando} onClick={lista.recargar}>
-            Actualizar
-          </button>,
+          <BotonActualizar key="r" cargando={lista.cargando} onClick={lista.recargar} />,
         ]}
       />
 
