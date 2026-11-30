@@ -137,3 +137,17 @@ export const IconRetraer = ({ abierto = true, ...p }) => (
 export const IconPerfil = (p) => (
   <Svg {...p}><circle cx="12" cy="8.5" r="3.6" /><path d="M5 20c.8-3.6 3.6-5.4 7-5.4s6.2 1.8 7 5.4" /></Svg>
 )
+
+/* Sol y luna rellenos, de trazo grueso: se leen bien a 20 px y cambian con una rotación. */
+export const IconSol = (p) => (
+  <Svg {...p} fill="currentColor" strokeWidth="1.8">
+    <circle cx="12" cy="12" r="4.2" />
+    <path fill="none" d="M12 2.8v2.2M12 19v2.2M2.8 12H5M19 12h2.2M5.5 5.5l1.6 1.6M16.9 16.9l1.6 1.6M18.5 5.5l-1.6 1.6M7.1 16.9l-1.6 1.6" />
+  </Svg>
+)
+export const IconLuna = (p) => (
+  <Svg {...p} fill="currentColor" strokeWidth="1.4">
+    <path d="M20.2 14.6A8.4 8.4 0 0 1 9.4 3.8a8.4 8.4 0 1 0 10.8 10.8z" />
+    <path fill="none" d="M17.5 3.5v2.4M16.3 4.7h2.4" />
+  </Svg>
+)

@@ -4,7 +4,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { useSesion } from '../sesion/SesionProvider.jsx'
 import {
   IconArchivo, IconBandeja, IconBuscar, IconCarpeta, IconConfig, IconDocumentos, IconEscudo, IconFlujo,
-  IconPerfil, IconResumen, IconRetraer, IconRoles, IconSalir, IconTridente, IconUsuarios,
+  IconLuna, IconPerfil, IconResumen, IconRetraer, IconRoles, IconSalir, IconSol, IconTridente, IconUsuarios,
 } from './Icons.jsx'
 
 // Cada vista con `permiso` solo se ofrece si la sesión trae ese permiso (HU-013).
@@ -206,10 +206,11 @@ function Layout() {
               <span>Buscar</span>
               <kbd>Ctrl K</kbd>
             </button>
-            <button type="button" className="tema-toggle" onClick={() => setTema(alternarTema())}
+            <button type="button" className="tema-toggle" onClick={(e) => setTema(alternarTema(e.currentTarget))}
               title={tema === 'oscuro' ? 'Cambiar a modo día' : 'Cambiar a modo noche'}
               aria-label={tema === 'oscuro' ? 'Cambiar a modo día' : 'Cambiar a modo noche'}>
-              {tema === 'oscuro' ? '☀' : '☾'}
+              <span className="tema-icono sol"><IconSol size={19} /></span>
+              <span className="tema-icono luna"><IconLuna size={19} /></span>
             </button>
             <span className="badge gris" title={`Permisos vigentes: ${sesion?.permisos?.length ?? 0}`}>
               <IconEscudo size={13} /> {sesion?.rolPrincipal ?? 'Sin rol'}

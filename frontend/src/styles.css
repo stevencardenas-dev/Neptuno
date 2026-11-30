@@ -143,18 +143,43 @@
 }
 
 .tema-toggle {
+  position: relative;
   display: inline-grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 36px;
+  height: 36px;
   margin-right: 8px;
-  border: 1px solid var(--borde-2);
-  border-radius: var(--r-sm);
-  background: var(--papel);
-  color: var(--texto-2);
+  overflow: hidden;
+  border: 0;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #ffd978, #ff9d4d);
+  color: #7a3b00;
+  box-shadow: 0 2px 8px rgba(255, 157, 77, 0.45);
   cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.3s ease;
 }
-.tema-toggle:hover { background: var(--papel-3); color: var(--texto); }
+.tema-toggle:hover { transform: scale(1.08); }
+.tema-toggle:active { transform: scale(0.94); }
+.tema-toggle:focus-visible { outline: 3px solid var(--azul-borde); outline-offset: 2px; }
+.tema-icono { position: absolute; display: grid; place-items: center; transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease; }
+/* Claro: se ve el sol y la luna espera abajo; oscuro: al revés. */
+.tema-icono.luna { transform: translateY(150%) rotate(-90deg); opacity: 0; }
+:root[data-tema='oscuro'] .tema-toggle {
+  background: linear-gradient(145deg, #3b4a8f, #1c2350);
+  color: #e8ecff;
+  box-shadow: 0 2px 10px rgba(80, 100, 220, 0.4);
+}
+:root[data-tema='oscuro'] .tema-icono.sol { transform: translateY(-150%) rotate(90deg); opacity: 0; }
+:root[data-tema='oscuro'] .tema-icono.luna { transform: none; opacity: 1; }
+
+/* Cambio de tema: el tema nuevo se revela como un círculo que crece desde el botón
+   (la animación se programa en util/tema.js). */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
+@media (prefers-reduced-motion: reduce) {
+  .tema-toggle, .tema-icono { transition: none; }
+}
 
 
 /* ---------------- Base ---------------- */
