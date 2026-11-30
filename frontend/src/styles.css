@@ -1602,7 +1602,7 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--anillo);
 .menu-retraido .sidebar-section,
 .menu-retraido .sidebar-nav a span,
 .menu-retraido .sidebar-salir span,
-.menu-retraido .sidebar-enlace-pie span,
+.menu-retraido .sidebar-enlace-pie .sidebar-etiqueta,
 .menu-retraido .sidebar-retraer span,
 .menu-retraido .sidebar-retraer kbd { display: none; }
 .menu-retraido .sidebar-brand { justify-content: center; }
@@ -1893,3 +1893,8 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--anillo);
 @media (max-width: 1180px) {
   .perfil-lateral { order: -1; }
 }
+
+/* La foto del enlace «Mi perfil» no se encoge ni se oculta: solo se esconde el texto al retraer. */
+.sidebar-enlace-pie .avatar.foto { flex-shrink: 0; border: 2px solid rgba(255, 255, 255, 0.55); }
+.sidebar-enlace-pie.active .avatar.foto { border-color: var(--azul); }
+.menu-retraido .sidebar-enlace-pie { justify-content: center; min-height: 40px; }

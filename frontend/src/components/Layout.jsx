@@ -205,7 +205,7 @@ function Layout() {
             {sesion?.fotoActualizadaEn
               ? <Foto nombre={sesion.nombre} ruta="/auth/foto" version={sesion.fotoActualizadaEn} tamano={22} />
               : <IconPerfil size={18} />}
-            <span>Mi perfil</span>
+            <span className="sidebar-etiqueta">Mi perfil</span>
           </NavLink>
           <button className="sidebar-salir" type="button" onClick={salir} title={retraido ? 'Cerrar sesión' : undefined} data-nav tabIndex={-1}>
             <IconSalir size={18} />
