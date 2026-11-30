@@ -34,9 +34,11 @@ public class ControladorUsuario {
     private static final int TAMANO_MAXIMO = 100;
 
     private final ServicioUsuario servicio;
+    private final ServicioFoto fotos;
 
-    public ControladorUsuario(ServicioUsuario servicio) {
+    public ControladorUsuario(ServicioUsuario servicio, ServicioFoto fotos) {
         this.servicio = servicio;
+        this.fotos = fotos;
     }
 
     @GetMapping
@@ -57,6 +59,13 @@ public class ControladorUsuario {
     @Operation(summary = "Consultar un usuario", description = "Detalle del usuario con su área y sus roles (HU-006).")
     public ResponseEntity<DtoUsuario.Respuesta> obtener(@PathVariable UUID id) {
         return ResponseEntity.ok(servicio.obtener(id));
+    }
+
+    @GetMapping("/{id}/foto")
+    @PreAuthorize("hasAuthority('usuarios:consultar')")
+    @Operation(summary = "Ver la foto de un usuario", description = "404 si el usuario no tiene foto.")
+    public ResponseEntity<byte[]> foto(@PathVariable UUID id) {
+        return co.gov.neptuno.usuarios.auth.ControladorAutenticacion.respuestaFoto(fotos.obtener(id));
     }
 
     @PostMapping

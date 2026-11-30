@@ -1,15 +1,39 @@
-import { useState } from 'react'
-import { Card, KV, PageHead } from '../components/ui.jsx'
+import { useRef, useState } from 'react'
+import { Card, Foto, KV, PageHead } from '../components/ui.jsx'
 import { useSesion } from '../sesion/SesionProvider.jsx'
-import { cambiarClavePropia, editarPerfil } from '../api/autenticacion.js'
+import { cambiarClavePropia, editarPerfil, quitarFoto, subirFoto } from '../api/autenticacion.js'
 import { formatearFechaHora } from '../util/formato.js'
-import { IconCandado, IconCheck, IconInfo } from '../components/Icons.jsx'
+import { IconCandado, IconCheck, IconInfo, IconPapelera, IconUsuarios } from '../components/Icons.jsx'
 
 /**
  * Mi perfil: cada persona edita su propio nombre y cambia su contraseña sin pasar por el
  * administrador. El correo, el área y los roles siguen siendo del administrador: son la
  * identidad y los permisos, no una preferencia.
  */
+const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp']
+const TAMANO_MAXIMO_FOTO = 2 * 1024 * 1024
+const LADO_FOTO = 512
+
+/** Recorta al centro en cuadrado y reduce a 512 px: la foto pesa decenas de KB, no megas. */
+async function prepararFoto(archivo) {
+  try {
+    const imagen = await createImageBitmap(archivo)
+    const lado = Math.min(imagen.width, imagen.height)
+    const salida = Math.min(lado, LADO_FOTO)
+    const lienzo = document.createElement('canvas')
+    lienzo.width = salida
+    lienzo.height = salida
+    const contexto = lienzo.getContext('2d')
+    contexto.fillStyle = '#fff' // los PNG con transparencia quedan sobre blanco
+    contexto.fillRect(0, 0, salida, salida)
+    contexto.drawImage(imagen, (imagen.width - lado) / 2, (imagen.height - lado) / 2, lado, lado, 0, 0, salida, salida)
+    const blob = await new Promise((resolver) => lienzo.toBlob(resolver, 'image/jpeg', 0.9))
+    return blob ?? archivo
+  } catch {
+    return archivo // si el navegador no puede decodificarla, el servicio decide
+  }
+}
+
 export default function Perfil() {
   const { sesion, actualizarSesion } = useSesion()
 
@@ -20,6 +44,47 @@ export default function Perfil() {
   const [clave, setClave] = useState({ actual: '', nueva: '', repetir: '' })
   const [guardandoClave, setGuardandoClave] = useState(false)
   const [mensajeClave, setMensajeClave] = useState({ tipo: '', texto: '' })
+
+  const selector = useRef(null)
+  const [trabajandoFoto, setTrabajandoFoto] = useState(false)
+  const [mensajeFoto, setMensajeFoto] = useState({ tipo: '', texto: '' })
+
+  async function elegirFoto(e) {
+    const archivo = e.target.files?.[0]
+    e.target.value = '' // permite volver a elegir el mismo archivo
+    if (!archivo) return
+    setMensajeFoto({ tipo: '', texto: '' })
+    if (!TIPOS_FOTO.includes(archivo.type)) {
+      setMensajeFoto({ tipo: 'error', texto: 'La foto debe ser una imagen JPEG, PNG o WebP.' })
+      return
+    }
+    if (archivo.size > TAMANO_MAXIMO_FOTO) {
+      setMensajeFoto({ tipo: 'error', texto: 'La foto no puede superar los 2 MB.' })
+      return
+    }
+    setTrabajandoFoto(true)
+    try {
+      actualizarSesion(await subirFoto(await prepararFoto(archivo)))
+      setMensajeFoto({ tipo: 'ok', texto: 'Tu foto se actualizó.' })
+    } catch (error) {
+      setMensajeFoto({ tipo: 'error', texto: error.message })
+    } finally {
+      setTrabajandoFoto(false)
+    }
+  }
+
+  async function borrarFoto() {
+    setTrabajandoFoto(true)
+    setMensajeFoto({ tipo: '', texto: '' })
+    try {
+      actualizarSesion(await quitarFoto())
+      setMensajeFoto({ tipo: 'ok', texto: 'Quitaste tu foto.' })
+    } catch (error) {
+      setMensajeFoto({ tipo: 'error', texto: error.message })
+    } finally {
+      setTrabajandoFoto(false)
+    }
+  }
 
   const nombreLimpio = nombre.trim()
   const nombreCambio = nombreLimpio !== '' && nombreLimpio !== sesion?.nombre
@@ -70,6 +135,26 @@ export default function Perfil() {
 
       <div className="grid grid-side">
         <div className="stack">
+          <Card title="Mi foto" sub="JPEG, PNG o WebP de hasta 2 MB." icono={<IconUsuarios size={17} />}>
+            <div className="perfil-foto">
+              <Foto nombre={sesion?.nombre} ruta="/auth/foto" version={sesion?.fotoActualizadaEn} tamano={96} />
+              <div className="acciones">
+                <input ref={selector} type="file" accept={TIPOS_FOTO.join(',')} hidden onChange={elegirFoto} aria-label="Elegir foto" />
+                <button className="btn" type="button" disabled={trabajandoFoto} onClick={() => selector.current?.click()}>
+                  {trabajandoFoto ? 'Guardando…' : sesion?.fotoActualizadaEn ? 'Cambiar foto' : 'Subir foto'}
+                </button>
+                {sesion?.fotoActualizadaEn ? (
+                  <button className="btn secondary" type="button" disabled={trabajandoFoto} onClick={borrarFoto}>
+                    <IconPapelera size={15} /> Quitar foto
+                  </button>
+                ) : null}
+              </div>
+            </div>
+            {mensajeFoto.texto ? (
+              <div className={`${mensajeFoto.tipo === 'error' ? 'error-message' : 'aviso'} mt-16`} role="status">{mensajeFoto.texto}</div>
+            ) : null}
+          </Card>
+
           <Card title="Mi información" icono={<IconInfo size={17} />}>
             <form onSubmit={guardarNombre} className="stack">
               <div className="field">

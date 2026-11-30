@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import Filtros from '../components/Filtros.jsx'
-import { Card, Modal, Note, PageHead, Person } from '../components/ui.jsx'
+import { Card, Foto, Modal, Note, PageHead } from '../components/ui.jsx'
 import { usePeticion } from '../api/usePeticion.js'
 import { listarAreas } from '../api/catalogos.js'
 import { listarRoles } from '../api/roles.js'
@@ -235,77 +235,58 @@ function Usuarios() {
 
       {errorAccion ? <div className="error-message mt-16">{errorAccion}</div> : null}
 
-      <Card className="mt-16" tight>
-        <div className="table-wrap">
-          <table className="data">
-            <thead>
-              <tr>
-                <th>Usuario</th>
-                <th>Área</th>
-                <th>Roles</th>
-                <th>Estado</th>
-                <th>Último acceso</th>
-                <th style={{ textAlign: 'right' }}>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lista.map((usuario) => (
-                <tr key={usuario.id}>
-                  <td>
-                    <Person nombre={usuario.nombre} detalle={usuario.correo} />
-                  </td>
-                  <td>{usuario.area?.nombre ?? '—'}</td>
-                  <td>
-                    <div className="row" style={{ gap: 6 }}>
-                      {(usuario.roles ?? []).map((rol) => <span className="badge azul" key={rol.id}>{rol.nombre}</span>)}
-                    </div>
-                  </td>
-                  <td>
-                    <span className={`badge ${estadoBadge[usuario.estado] ?? 'gris'}`}>
-                      <span className={`dot ${usuario.estado === 'ACTIVO' ? 'verde' : 'gris'}`} /> {etiquetaEstadoUsuario(usuario)}
-                    </span>
-                  </td>
-                  <td className="muted">{formatearFecha(usuario.ultimoAcceso)}</td>
-                  <td>
-                    <div className="td-actions">
-                      {puedeEditar ? (
-                        <button className="btn ghost sm" type="button" title="Editar" onClick={() => { setErrorAccion(''); setModal({ modo: 'editar', usuario }) }}>
-                          <IconEditar size={15} />
-                        </button>
-                      ) : null}
-                      {puedeEliminar ? (
-                        <button className="btn ghost sm" type="button" title="Baja lógica" onClick={() => { setErrorAccion(''); setBaja(usuario) }}>
-                          <IconPapelera size={15} />
-                        </button>
-                      ) : null}
-                      {!puedeEditar && !puedeEliminar ? <span className="muted small">Sin permisos</span> : null}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {!lista.length ? (
-                <tr>
-                  <td colSpan={6}>
-                    <div className="empty">
-                      {usuarios.cargando ? 'Cargando usuarios…' : usuarios.error || 'No hay usuarios que coincidan con los filtros.'}
-                    </div>
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
+      {lista.length ? (
+        <div className="usuarios-bloques mt-16">
+          {lista.map((usuario) => (
+            <article key={usuario.id} className={`usuario-bloque${usuario.estado === 'ACTIVO' ? '' : ' inactivo'}`}>
+              <Foto nombre={usuario.nombre} ruta={`/usuarios/${usuario.id}/foto`} version={usuario.fotoActualizadaEn} tamano={80} />
+              <div>
+                <h3>{usuario.nombre}</h3>
+                <div className="correo">{usuario.correo}</div>
+              </div>
+              <span className={`badge ${estadoBadge[usuario.estado] ?? 'gris'}`}>
+                <span className={`dot ${usuario.estado === 'ACTIVO' ? 'verde' : 'gris'}`} /> {etiquetaEstadoUsuario(usuario)}
+              </span>
+              <div className="datos">
+                <div>{usuario.area?.nombre ?? '—'}</div>
+                <div className="roles">
+                  {(usuario.roles ?? []).map((rol) => <span className="badge azul" key={rol.id}>{rol.nombre}</span>)}
+                </div>
+                <div className="muted">Último acceso: {formatearFecha(usuario.ultimoAcceso)}</div>
+              </div>
+              <div className="acciones">
+                {puedeEditar ? (
+                  <button className="btn ghost sm" type="button" title="Editar" aria-label={`Editar a ${usuario.nombre}`} onClick={() => { setErrorAccion(''); setModal({ modo: 'editar', usuario }) }}>
+                    <IconEditar size={15} /> Editar
+                  </button>
+                ) : null}
+                {puedeEliminar ? (
+                  <button className="btn ghost sm" type="button" title="Baja lógica" aria-label={`Dar de baja a ${usuario.nombre}`} onClick={() => { setErrorAccion(''); setBaja(usuario) }}>
+                    <IconPapelera size={15} />
+                  </button>
+                ) : null}
+                {!puedeEditar && !puedeEliminar ? <span className="muted small">Sin permisos</span> : null}
+              </div>
+            </article>
+          ))}
         </div>
-
-        {totalPaginas > 1 ? (
-          <div className="row between mt-16">
-            <span className="muted small">Página {pagina + 1} de {totalPaginas}</span>
-            <div className="row" style={{ gap: 8 }}>
-              <button className="btn secondary sm" type="button" disabled={pagina === 0} onClick={() => setPagina((p) => Math.max(0, p - 1))}>Anterior</button>
-              <button className="btn secondary sm" type="button" disabled={pagina + 1 >= totalPaginas} onClick={() => setPagina((p) => p + 1)}>Siguiente</button>
-            </div>
+      ) : (
+        <Card className="mt-16">
+          <div className="empty">
+            {usuarios.cargando ? 'Cargando usuarios…' : usuarios.error || 'No hay usuarios que coincidan con los filtros.'}
           </div>
-        ) : null}
-      </Card>
+        </Card>
+      )}
+
+      {totalPaginas > 1 ? (
+        <div className="row between mt-16">
+          <span className="muted small">Página {pagina + 1} de {totalPaginas}</span>
+          <div className="row" style={{ gap: 8 }}>
+            <button className="btn secondary sm" type="button" disabled={pagina === 0} onClick={() => setPagina((p) => Math.max(0, p - 1))}>Anterior</button>
+            <button className="btn secondary sm" type="button" disabled={pagina + 1 >= totalPaginas} onClick={() => setPagina((p) => p + 1)}>Siguiente</button>
+          </div>
+        </div>
+      ) : null}
 
       <Note icono={<IconInfo size={17} />}>
         Los usuarios se dan de baja de forma lógica: se revoca el acceso pero se conserva el

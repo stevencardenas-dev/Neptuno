@@ -308,6 +308,7 @@ public class ServicioUsuario {
                 usuario.getUltimoAcceso(),
                 usuario.getCreadoEn(),
                 usuario.getActualizadoEn(),
-                usuario.getEliminadoEn());
+                usuario.getEliminadoEn(),
+                usuario.getFotoActualizadaEn());
     }
 }

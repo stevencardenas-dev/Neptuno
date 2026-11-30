@@ -1451,8 +1451,8 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--anillo);
 .sidebar .brand-text strong, .sidebar-brand { color: #fff; }
 .sidebar .brand-text small, .sidebar-section { color: rgba(255, 255, 255, 0.55); }
 .sidebar-brand { border-bottom: 1px solid rgba(255, 255, 255, 0.12); margin-bottom: 6px; padding-bottom: 16px; }
-/* Marca circular en los dos colores de La Mejor: azul arriba a la izquierda, rojo abajo a la derecha. */
-.brand-mark { background: linear-gradient(135deg, #254092 50%, #e42332 50%); border-radius: 50%; box-shadow: 0 4px 12px rgba(25, 45, 107, 0.45); }
+/* Marca circular con degradado de los dos colores de La Mejor: del azul (arriba a la izquierda) al rojo (abajo a la derecha). */
+.brand-mark { background: linear-gradient(135deg, #254092 10%, #e42332 90%); border-radius: 50%; box-shadow: 0 4px 12px rgba(25, 45, 107, 0.45); }
 .sidebar-nav a, .sidebar-salir { border-radius: var(--r-pildora); padding: 9px 14px; color: rgba(255, 255, 255, 0.78); font-weight: 600; }
 .sidebar-nav a:hover, .sidebar-salir:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
 .sidebar-nav a.active { background: #fff; color: var(--azul-oscuro); }
@@ -1668,3 +1668,34 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--anillo);
 @media (prefers-reduced-motion: reduce) {
   .btn-actualizar.girando .btn-actualizar-rueda, .btn-actualizar.cargando .btn-actualizar-rueda { animation: none; }
 }
+
+/* Foto de perfil: círculo que recorta la imagen y cae a las iniciales si no hay. */
+.avatar.foto { overflow: hidden; border-radius: 50%; padding: 0; }
+.avatar.foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* Usuarios en bloques */
+.usuarios-bloques { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.usuario-bloque {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 22px 18px 16px;
+  border: 1px solid var(--borde);
+  border-radius: var(--r-lg);
+  background: var(--papel);
+  box-shadow: var(--sombra-tarjeta);
+  text-align: center;
+  transition: border-color var(--transicion), box-shadow var(--transicion);
+}
+.usuario-bloque:hover { border-color: var(--azul-borde); box-shadow: var(--sombra-azul); }
+.usuario-bloque.inactivo { opacity: 0.72; }
+.usuario-bloque h3 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+.usuario-bloque .correo { color: var(--texto-3); font-size: 0.8rem; overflow-wrap: anywhere; }
+.usuario-bloque .datos { display: grid; gap: 6px; width: 100%; padding-top: 12px; border-top: 1px solid var(--borde); color: var(--texto-2); font-size: 0.82rem; }
+.usuario-bloque .roles { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.usuario-bloque .acciones { display: flex; gap: 6px; margin-top: auto; }
+
+/* Foto en Mi perfil */
+.perfil-foto { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.perfil-foto .acciones { display: grid; gap: 8px; }

@@ -192,4 +192,79 @@ class AutenticacionPrueba extends PruebaBase {
                         .content(cuerpo(Map.of("nombre", "Intruso"))))
                 .andExpect(status().isUnauthorized());
     }
+
+    private static byte[] imagen(int... cabecera) {
+        byte[] bytes = new byte[64];
+        for (int i = 0; i < cabecera.length; i++) {
+            bytes[i] = (byte) cabecera[i];
+        }
+        return bytes;
+    }
+
+    private static final int[] FIRMA_PNG = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+
+    @Test
+    @DisplayName("Foto: el usuario sube la suya y los demás la ven con permiso de consulta")
+    void subeYConsultaSuFoto() throws Exception {
+        String admin = tokenAdmin();
+        String correo = correoUnico();
+        UUID id = crearUsuario(admin, "Con Foto", correo, List.of(rolPorNombre(admin, "Auditor")));
+        String propio = iniciarSesion(correo, CLAVE_NUEVA);
+
+        ejecutar(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/usuarios/auth/foto"), propio, 404);
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/usuarios/auth/foto")
+                        .contentType(org.springframework.http.MediaType.IMAGE_PNG)
+                        .content(imagen(FIRMA_PNG))
+                        .header("Authorization", "Bearer " + propio))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fotoActualizadaEn").isNotEmpty());
+
+        MvcResult propia = ejecutar(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/usuarios/auth/foto"), propio, 200);
+        assertThat(propia.getResponse().getContentType()).isEqualTo("image/png");
+        assertThat(propia.getResponse().getContentAsByteArray()).hasSize(64);
+
+        // El administrador la ve desde el listado de usuarios y el detalle informa que existe.
+        ejecutar(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/usuarios/usuarios/" + id + "/foto"), admin, 200);
+        mockMvc.perform(get("/api/usuarios/usuarios/" + id).header("Authorization", "Bearer " + admin))
+                .andExpect(jsonPath("$.fotoActualizadaEn").isNotEmpty());
+
+        ejecutar(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/usuarios/auth/foto"), propio, 200);
+        ejecutar(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/usuarios/auth/foto"), propio, 404);
+    }
+
+    @Test
+    @DisplayName("Foto: se rechaza lo que no es JPEG, PNG o WebP y lo que supera los 2 MB")
+    void rechazaFotosInvalidas() throws Exception {
+        String admin = tokenAdmin();
+        String correo = correoUnico();
+        crearUsuario(admin, "Foto Invalida", correo, List.of(rolPorNombre(admin, "Auditor")));
+        String propio = iniciarSesion(correo, CLAVE_NUEVA);
+
+        // Un texto que dice ser PNG: la firma manda, no la cabecera.
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/usuarios/auth/foto")
+                        .contentType(org.springframework.http.MediaType.IMAGE_PNG)
+                        .content("esto no es una imagen".getBytes())
+                        .header("Authorization", "Bearer " + propio))
+                .andExpect(status().isBadRequest());
+
+        // Un GIF (formato no admitido) ni siquiera llega al servicio.
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/usuarios/auth/foto")
+                        .contentType(org.springframework.http.MediaType.IMAGE_GIF)
+                        .content(imagen('G', 'I', 'F', '8', '9', 'a'))
+                        .header("Authorization", "Bearer " + propio))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.codigo").value("FORMATO_NO_SOPORTADO"));
+
+        byte[] grande = new byte[2 * 1024 * 1024 + 1];
+        for (int i = 0; i < FIRMA_PNG.length; i++) {
+            grande[i] = (byte) FIRMA_PNG[i];
+        }
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/usuarios/auth/foto")
+                        .contentType(org.springframework.http.MediaType.IMAGE_PNG)
+                        .content(grande)
+                        .header("Authorization", "Bearer " + propio))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("2 MB")));
+    }
 }

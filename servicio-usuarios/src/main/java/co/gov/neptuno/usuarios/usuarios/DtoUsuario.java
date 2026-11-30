@@ -87,7 +87,8 @@ public final class DtoUsuario {
             Instant ultimoAcceso,
             Instant creadoEn,
             Instant actualizadoEn,
-            Instant eliminadoEn) {
+            Instant eliminadoEn,
+            Instant fotoActualizadaEn) {
     }
 
     /**

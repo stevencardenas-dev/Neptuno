@@ -25,3 +25,12 @@ export function editarPerfil(nombre) {
 export function cambiarClavePropia(claveActual, claveNueva) {
   return peticion('/auth/clave', { metodo: 'PUT', cuerpo: { claveActual, claveNueva } })
 }
+
+/** Sube la foto propia (JPEG, PNG o WebP de hasta 2 MB); devuelve la sesión actualizada. */
+export function subirFoto(archivo) {
+  return peticion('/auth/foto', { metodo: 'PUT', crudo: archivo, cabeceras: { 'Content-Type': archivo.type } })
+}
+
+export function quitarFoto() {
+  return peticion('/auth/foto', { metodo: 'DELETE' })
+}

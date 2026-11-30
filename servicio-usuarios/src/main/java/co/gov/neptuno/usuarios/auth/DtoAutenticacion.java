@@ -42,7 +42,8 @@ public final class DtoAutenticacion {
             List<String> roles,
             List<String> permisos,
             String iniciales,
-            Instant ultimoAcceso) {
+            Instant ultimoAcceso,
+            Instant fotoActualizadaEn) {
     }
 
     /** Un usuario edita su propio nombre; el correo, el área y los roles los administra el administrador. */

@@ -21,7 +21,7 @@ test.describe('Administración', () => {
     await expect(dialogo).toBeHidden()
 
     await page.getByPlaceholder('Buscar por nombre o correo…').fill(correo)
-    const fila = page.getByRole('row', { name: new RegExp(correo.replace(/\./g, '\\.')) })
+    const fila = page.locator('article.usuario-bloque', { hasText: correo })
     await expect(fila).toBeVisible()
     await expect(fila).toContainText('Contabilidad y Tesorería')
     await expect(fila).toContainText('Tesorero')

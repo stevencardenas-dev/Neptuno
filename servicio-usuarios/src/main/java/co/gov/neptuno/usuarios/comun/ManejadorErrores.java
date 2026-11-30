@@ -94,6 +94,12 @@ public class ManejadorErrores {
                 .body(RespuestaError.de("PARAMETRO_INVALIDO", "Falta el parámetro obligatorio '" + ex.getParameterName() + "'."));
     }
 
+    @ExceptionHandler(org.springframework.web.HttpMediaTypeNotSupportedException.class)
+    ResponseEntity<RespuestaError> tipoNoSoportado(org.springframework.web.HttpMediaTypeNotSupportedException ex) {
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+                .body(RespuestaError.de("FORMATO_NO_SOPORTADO", "El formato enviado no se admite. La foto debe ser JPEG, PNG o WebP."));
+    }
+
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     ResponseEntity<RespuestaError> metodoNoPermitido(HttpRequestMethodNotSupportedException ex) {
         return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)

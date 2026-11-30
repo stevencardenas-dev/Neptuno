@@ -79,6 +79,10 @@ public class Usuario {
     @Column(name = "bloqueado_hasta")
     private Instant bloqueadoHasta;
 
+    /** Cuándo se cambió la foto de perfil; null si no tiene. La foto vive en `usuario_foto`. */
+    @Column(name = "foto_actualizada_en")
+    private Instant fotoActualizadaEn;
+
     @Column(name = "creado_en", nullable = false, updatable = false)
     private Instant creadoEn;
 

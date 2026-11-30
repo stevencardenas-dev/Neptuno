@@ -177,7 +177,8 @@ public class ServicioAutenticacion {
                 usuario.nombresRoles(),
                 servicioUsuario.permisosDe(usuario),
                 iniciales(usuario.getNombre()),
-                usuario.getUltimoAcceso());
+                usuario.getUltimoAcceso(),
+                usuario.getFotoActualizadaEn());
     }
 
     private String iniciales(String nombre) {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { iniciales } from '../util/formato.js'
 import { esTeclaLibre } from '../util/atajos.js'
+import { cargarFoto } from '../api/fotos.js'
 import { IconActualizar, IconCerrar } from './Icons.jsx'
 
 /* Encabezado de vista */
@@ -177,6 +178,22 @@ export function KV({ items }) {
         </div>
       ))}
     </dl>
+  )
+}
+
+/* Avatar con la foto de la persona; sin foto (o mientras carga) muestra sus iniciales. */
+export function Foto({ nombre, ruta, version, tamano = 38 }) {
+  const [url, setUrl] = useState(null)
+  useEffect(() => {
+    let vigente = true
+    setUrl(null)
+    if (ruta && version) cargarFoto(ruta, version).then((u) => { if (vigente) setUrl(u) })
+    return () => { vigente = false }
+  }, [ruta, version])
+  return (
+    <span className="avatar foto" style={{ width: tamano, height: tamano, fontSize: Math.max(10, tamano * 0.36) }}>
+      {url ? <img src={url} alt="" /> : iniciales(nombre)}
+    </span>
   )
 }
 

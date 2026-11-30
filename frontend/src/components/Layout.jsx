@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { alternarTema, temaActual } from '../util/tema.js'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useSesion } from '../sesion/SesionProvider.jsx'
+import { Foto } from './ui.jsx'
 import {
   IconArchivo, IconBandeja, IconBuscar, IconCarpeta, IconConfig, IconDocumentos, IconEscudo, IconFlujo,
   IconLuna, IconPerfil, IconResumen, IconRetraer, IconRoles, IconSalir, IconSol, IconTridente, IconUsuarios,
@@ -95,6 +96,28 @@ function Layout() {
     .map((grupo) => ({ ...grupo, enlaces: grupo.enlaces.filter(permitido) }))
     .filter((grupo) => grupo.enlaces.length)
 
+  // Un solo tope de Tab en el menú: la opción activa. Entre opciones se mueve con las
+  // flechas (Inicio y Fin saltan a los extremos), así Tab lleva directo al contenido.
+  const menu = useRef(null)
+  const rutas = [...visibles.flatMap((g) => g.enlaces), { to: '/app/perfil' }]
+  const rutaActiva = rutas
+    .filter((r) => (r.end ? pathname === r.to : pathname === r.to || pathname.startsWith(`${r.to}/`)))
+    .sort((a, b) => b.to.length - a.to.length)[0]?.to ?? rutas[0].to
+  const alTeclearMenu = (evento) => {
+    const teclas = ['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'Home', 'End']
+    if (!teclas.includes(evento.key)) return
+    const items = [...menu.current.querySelectorAll('[data-nav]')]
+    const i = items.indexOf(document.activeElement)
+    if (i === -1) return
+    evento.preventDefault()
+    const siguiente = evento.key === 'Home' ? 0
+      : evento.key === 'End' ? items.length - 1
+        : evento.key === 'ArrowDown' || evento.key === 'ArrowRight' ? (i + 1) % items.length
+          : (i - 1 + items.length) % items.length
+    items[siguiente].focus()
+  }
+  const propsNav = (to) => ({ 'data-nav': true, tabIndex: to === rutaActiva ? 0 : -1 })
+
   // Paleta de órdenes: encontrar una vista sin recorrer el menú. Es especialmente útil
   // en un sistema con más de una decena de pantallas y en pantallas pequeñas.
   const [paletaAbierta, setPaletaAbierta] = useState(false)
@@ -152,8 +175,8 @@ function Layout() {
   return (
     <div className={`app${retraido ? ' menu-retraido' : ''}`}>
       <a className="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
-      <aside className="sidebar" aria-label="Navegación principal">
-        <Link className="sidebar-brand" to="/app">
+      <aside className="sidebar" aria-label="Navegación principal" ref={menu} onKeyDown={alTeclearMenu}>
+        <Link className="sidebar-brand" to="/app" tabIndex={-1}>
           <span className="brand-mark" aria-hidden="true">
             <IconTridente size={20} />
           </span>
@@ -168,7 +191,7 @@ function Layout() {
             <div className="sidebar-section">{g.titulo}</div>
             <nav className="sidebar-nav">
               {g.enlaces.map(({ to, end, label, Icono }) => (
-                <NavLink key={to} to={to} end={end} title={retraido ? label : undefined}>
+                <NavLink key={to} to={to} end={end} title={retraido ? label : undefined} {...propsNav(to)}>
                   <Icono size={18} />
                   <span>{label}</span>
                 </NavLink>
@@ -178,15 +201,17 @@ function Layout() {
         ))}
 
         <div className="sidebar-pie">
-          <NavLink to="/app/perfil" className="sidebar-enlace-pie" title={retraido ? 'Mi perfil' : undefined}>
-            <IconPerfil size={18} />
+          <NavLink to="/app/perfil" className="sidebar-enlace-pie" title={retraido ? 'Mi perfil' : undefined} {...propsNav('/app/perfil')}>
+            {sesion?.fotoActualizadaEn
+              ? <Foto nombre={sesion.nombre} ruta="/auth/foto" version={sesion.fotoActualizadaEn} tamano={22} />
+              : <IconPerfil size={18} />}
             <span>Mi perfil</span>
           </NavLink>
-          <button className="sidebar-salir" type="button" onClick={salir} title={retraido ? 'Cerrar sesión' : undefined}>
+          <button className="sidebar-salir" type="button" onClick={salir} title={retraido ? 'Cerrar sesión' : undefined} data-nav tabIndex={-1}>
             <IconSalir size={18} />
             <span>Cerrar sesión</span>
           </button>
-          <button className="sidebar-retraer" type="button" onClick={alternarMenu} aria-keyshortcuts="Control+B"
+          <button className="sidebar-retraer" type="button" onClick={alternarMenu} tabIndex={-1} aria-keyshortcuts="Control+B"
             title={retraido ? 'Expandir menú (Ctrl+B)' : 'Retraer menú (Ctrl+B)'}
             aria-label={retraido ? 'Expandir menú' : 'Retraer menú'}>
             <IconRetraer size={18} abierto={!retraido} />
