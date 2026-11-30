@@ -1908,18 +1908,18 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--anillo);
 .pn-gota.sat { animation-duration: var(--t); animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-delay: var(--ret, 0s); }
 
 /* Cada grupo recorre la banda por su cuenta, con un ritmo y una trayectoria distintos. */
-.g1 { --t: 23s; --ret: -4s; animation-name: pn-ruta-1; }
-.g2 { --t: 31s; --ret: -17s; animation-name: pn-ruta-2; }
-.g3 { --t: 19s; --ret: -9s; animation-name: pn-ruta-3; }
+.g1 { --t: 62s; --ret: -10s; animation-name: pn-ruta-1; }
+.g2 { --t: 84s; --ret: -46s; animation-name: pn-ruta-2; }
+.g3 { --t: 51s; --ret: -24s; animation-name: pn-ruta-3; }
 @keyframes pn-ruta-1 { 0% { transform: translate(34cqw, -12cqh); } 30% { transform: translate(8cqw, 26cqh); } 60% { transform: translate(-30cqw, 4cqh); } 100% { transform: translate(18cqw, -22cqh); } }
 @keyframes pn-ruta-2 { 0% { transform: translate(-36cqw, 20cqh); } 35% { transform: translate(-2cqw, -24cqh); } 70% { transform: translate(30cqw, 18cqh); } 100% { transform: translate(-14cqw, -8cqh); } }
 @keyframes pn-ruta-3 { 0% { transform: translate(4cqw, 30cqh); } 40% { transform: translate(38cqw, -18cqh); } 100% { transform: translate(-26cqw, -26cqh); } }
 
 /* Los satélites se despegan de su gota y vuelven a ella: así la mancha se fragmenta y se reúne. */
-.s1 { --t: 9s; --ret: -2s; animation-name: pn-fragmento-1; }
-.s2 { --t: 13s; --ret: -7s; animation-name: pn-fragmento-2; }
-.s3 { --t: 11s; --ret: -5s; animation-name: pn-fragmento-3; }
-.s4 { --t: 7s; --ret: -1s; animation-name: pn-fragmento-1; }
+.s1 { --t: 26s; --ret: -6s; animation-name: pn-fragmento-1; }
+.s2 { --t: 37s; --ret: -20s; animation-name: pn-fragmento-2; }
+.s3 { --t: 31s; --ret: -14s; animation-name: pn-fragmento-3; }
+.s4 { --t: 21s; --ret: -3s; animation-name: pn-fragmento-1; }
 @keyframes pn-fragmento-1 { 0%, 100% { transform: translate(0, 0); } 35% { transform: translate(15cqw, -20cqh); } 70% { transform: translate(-12cqw, 22cqh); } }
 @keyframes pn-fragmento-2 { 0%, 100% { transform: translate(4cqw, 2cqh); } 40% { transform: translate(-18cqw, -14cqh); } 75% { transform: translate(10cqw, 26cqh); } }
 @keyframes pn-fragmento-3 { 0%, 100% { transform: translate(0, 0); } 45% { transform: translate(-16cqw, 18cqh); } 80% { transform: translate(20cqw, -10cqh); } }
