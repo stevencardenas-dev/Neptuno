@@ -3,6 +3,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import {
   IconCandado, IconEscudo, IconInfo, IconOjo, IconOjoTachado, IconTridente,
 } from '../components/Icons.jsx'
+import CarruselLogin from '../components/CarruselLogin.jsx'
 import { useSesion } from '../sesion/SesionProvider.jsx'
 
 function Login() {
@@ -52,6 +53,7 @@ function Login() {
 
   return (
     <div className="auth">
+      <CarruselLogin />
       <section className="auth-panel">
         <div className="card auth-card">
           <img className="logo-cliente logo-cliente-login" src="/logo-la-mejor.png" alt="La Mejor" />
