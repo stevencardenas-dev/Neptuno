@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import RecortarFoto from '../components/RecortarFoto.jsx'
 import { Card, Foto, PageHead } from '../components/ui.jsx'
 import { useSesion } from '../sesion/SesionProvider.jsx'
 import { cambiarClavePropia, editarPerfil, quitarFoto, subirFoto } from '../api/autenticacion.js'
@@ -12,27 +13,6 @@ import { IconCandado, IconCheck, IconEscudo, IconInfo, IconPapelera, IconUsuario
  */
 const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp']
 const TAMANO_MAXIMO_FOTO = 2 * 1024 * 1024
-const LADO_FOTO = 512
-
-/** Recorta al centro en cuadrado y reduce a 512 px: la foto pesa decenas de KB, no megas. */
-async function prepararFoto(archivo) {
-  try {
-    const imagen = await createImageBitmap(archivo)
-    const lado = Math.min(imagen.width, imagen.height)
-    const salida = Math.min(lado, LADO_FOTO)
-    const lienzo = document.createElement('canvas')
-    lienzo.width = salida
-    lienzo.height = salida
-    const contexto = lienzo.getContext('2d')
-    contexto.fillStyle = '#fff' // los PNG con transparencia quedan sobre blanco
-    contexto.fillRect(0, 0, salida, salida)
-    contexto.drawImage(imagen, (imagen.width - lado) / 2, (imagen.height - lado) / 2, lado, lado, 0, 0, salida, salida)
-    const blob = await new Promise((resolver) => lienzo.toBlob(resolver, 'image/jpeg', 0.9))
-    return blob ?? archivo
-  } catch {
-    return archivo // si el navegador no puede decodificarla, el servicio decide
-  }
-}
 
 export default function Perfil() {
   const { sesion, actualizarSesion } = useSesion()
@@ -47,6 +27,7 @@ export default function Perfil() {
 
   const selector = useRef(null)
   const [trabajandoFoto, setTrabajandoFoto] = useState(false)
+  const [archivoFoto, setArchivoFoto] = useState(null)
   const [mensajeFoto, setMensajeFoto] = useState({ tipo: '', texto: '' })
 
   async function elegirFoto(e) {
@@ -62,15 +43,13 @@ export default function Perfil() {
       setMensajeFoto({ tipo: 'error', texto: 'La foto no puede superar los 2 MB.' })
       return
     }
-    setTrabajandoFoto(true)
-    try {
-      actualizarSesion(await subirFoto(await prepararFoto(archivo)))
-      setMensajeFoto({ tipo: 'ok', texto: 'Tu foto se actualizó.' })
-    } catch (error) {
-      setMensajeFoto({ tipo: 'error', texto: error.message })
-    } finally {
-      setTrabajandoFoto(false)
-    }
+    setArchivoFoto(archivo) // se abre el encuadre; la subida ocurre al guardarlo
+  }
+
+  async function guardarFoto(blob) {
+    actualizarSesion(await subirFoto(blob))
+    setArchivoFoto(null)
+    setMensajeFoto({ tipo: 'ok', texto: 'Tu foto se actualizó.' })
   }
 
   async function borrarFoto() {
@@ -230,6 +209,7 @@ export default function Perfil() {
           </section>
         </div>
       </div>
+      {archivoFoto ? <RecortarFoto archivo={archivoFoto} onCancelar={() => setArchivoFoto(null)} onGuardar={guardarFoto} /> : null}
     </>
   )
 }

@@ -1836,9 +1836,15 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--anillo);
 .auth-card { box-shadow: 0 30px 80px rgba(5, 10, 30, 0.55), 0 4px 14px rgba(5, 10, 30, 0.35); }
 
 .login-carrusel { position: absolute; inset: 0; z-index: 0; background: var(--azul-oscuro); }
-.login-diapositiva { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.04); transition: opacity 1.4s ease; }
-.login-diapositiva.activa { opacity: 1; animation: login-acercar 9s ease-out forwards; }
-@keyframes login-acercar { from { transform: scale(1.04); } to { transform: scale(1.14); } }
+.login-diapositiva { position: absolute; inset: 0; overflow: hidden; }
+.login-diapositiva img { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; }
+/* Deslizamiento de derecha a izquierda: entra desde +100 %, sale hacia −100 %; las que
+   esperan se quedan fuera, a la derecha, sin animar. */
+.login-diapositiva.entra { transform: translateX(0); transition: transform 1.1s cubic-bezier(0.65, 0, 0.35, 1); }
+.login-diapositiva.sale { transform: translateX(-100%); transition: transform 1.1s cubic-bezier(0.65, 0, 0.35, 1); }
+.login-diapositiva.espera { transform: translateX(100%); transition: none; }
+.login-diapositiva.entra img, .login-diapositiva.sale img { animation: login-acercar 9s ease-out forwards; }
+@keyframes login-acercar { from { transform: scale(1.02); } to { transform: scale(1.1); } }
 
 /* Filtro de color: azul de la marca arriba, más oscuro abajo, y un resplandor rojo en una
    esquina. Garantiza contraste con la tarjeta y con el pie, sea cual sea la foto. */
@@ -1865,5 +1871,20 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--anillo);
   .login-puntos { margin-left: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .login-diapositiva { transition: none; animation: none !important; }
+  .login-diapositiva.entra, .login-diapositiva.sale { transition: none; }
+  .login-diapositiva img { animation: none !important; }
 }
+
+/* Encuadre de la foto de perfil */
+.recorte { display: grid; gap: 14px; }
+.recorte-marco { position: relative; width: min(100%, 360px); aspect-ratio: 1; margin-inline: auto; overflow: hidden; border-radius: var(--r); background: #111; cursor: grab; touch-action: none; user-select: none; }
+.recorte-marco:active { cursor: grabbing; }
+.recorte-marco:focus-visible { outline: 3px solid var(--azul-borde); outline-offset: 3px; }
+.recorte-marco img { position: absolute; max-width: none; height: auto; pointer-events: none; }
+/* Todo lo que cae fuera del círculo se oscurece: el círculo es el avatar real. */
+.recorte-mascara { position: absolute; inset: 6%; border-radius: 50%; box-shadow: 0 0 0 999px rgba(8, 12, 32, 0.62); outline: 2px solid rgba(255, 255, 255, 0.9); pointer-events: none; }
+.recorte-zoom { display: grid; gap: 6px; color: var(--texto-2); font-size: 0.85rem; font-weight: 600; }
+.recorte-zoom-fila { display: flex; align-items: center; gap: 10px; }
+.recorte-zoom-fila input { flex: 1; accent-color: var(--azul); }
+.recorte-zoom-fila .icon-btn { flex-shrink: 0; font-size: 1.1rem; }
+.recorte-atajos { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

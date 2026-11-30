@@ -37,6 +37,12 @@ test.describe('Perfil y menú', () => {
     await expect(page.getByText('La foto no puede superar los 2 MB.')).toBeVisible()
 
     await selector.setInputFiles({ name: 'yo.png', mimeType: 'image/png', buffer: PNG })
+    // Antes de subirla se encuadra: el círculo de recorte y el control de acercamiento.
+    const encuadre = page.getByRole('dialog', { name: 'Encuadra tu foto' })
+    await expect(encuadre.getByLabel('Acercamiento', { exact: true })).toBeVisible()
+    await encuadre.getByRole('button', { name: 'Acercar' }).click()
+    await encuadre.getByRole('button', { name: 'Guardar foto' }).click()
+    await expect(encuadre).toBeHidden()
     await expect(page.getByText('Tu foto se actualizó.')).toBeVisible()
     await expect(page.locator('.perfil-foto .avatar.foto img')).toBeVisible()
 
