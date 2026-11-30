@@ -195,7 +195,7 @@ export default function Perfil() {
           </PanelLateral>
         </div>
 
-        <div className="stack">
+        <div className="stack perfil-lateral">
           <section className="pf-identidad" aria-label="Mi cuenta">
             <div className="pf-cabecera" aria-hidden="true" />
             <div className="pf-foto">

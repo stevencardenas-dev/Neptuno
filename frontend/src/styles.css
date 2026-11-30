@@ -1888,3 +1888,8 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--anillo);
 .recorte-zoom-fila input { flex: 1; accent-color: var(--azul); }
 .recorte-zoom-fila .icon-btn { flex-shrink: 0; font-size: 1.1rem; }
 .recorte-atajos { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+/* En pantallas angostas las columnas se apilan: la tarjeta de identidad va arriba, no al final. */
+@media (max-width: 1180px) {
+  .perfil-lateral { order: -1; }
+}
