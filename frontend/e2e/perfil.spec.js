@@ -56,4 +56,24 @@ test.describe('Perfil y menú', () => {
     await expect(page.getByText('Quitaste tu foto.')).toBeVisible()
     await expect(page.locator('.perfil-foto .avatar.foto img')).toHaveCount(0)
   })
+
+  test('la contraseña se cambia desde un formulario lateral que se cierra con Esc', async ({ page }) => {
+    await page.getByRole('link', { name: 'Mi perfil' }).click()
+    // Cerrado no ocupa lugar: solo el botón.
+    await expect(page.getByLabel('Contraseña actual')).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Cambiar contraseña' }).click()
+    const panel = page.getByRole('dialog', { name: 'Cambiar contraseña' })
+    await expect(panel).toBeVisible()
+    await expect(panel.getByLabel('Contraseña actual')).toBeFocused()
+
+    await panel.getByLabel('Contraseña actual').fill(ADMIN.clave)
+    await panel.getByLabel('Contraseña nueva', { exact: true }).fill('Otra*Clave2026')
+    await panel.getByLabel('Repetir contraseña nueva').fill('Distinta*Clave2026')
+    await panel.getByRole('button', { name: 'Cambiar contraseña' }).click()
+    await expect(panel.getByText('no coinciden')).toBeVisible()
+
+    await page.keyboard.press('Escape')
+    await expect(panel).toBeHidden()
+  })
 })

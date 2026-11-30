@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import RecortarFoto from '../components/RecortarFoto.jsx'
-import { Card, Foto, PageHead } from '../components/ui.jsx'
+import { Card, Foto, PageHead, PanelLateral } from '../components/ui.jsx'
 import { useSesion } from '../sesion/SesionProvider.jsx'
 import { cambiarClavePropia, editarPerfil, quitarFoto, subirFoto } from '../api/autenticacion.js'
 import { formatearFechaHora } from '../util/formato.js'
@@ -24,6 +24,13 @@ export default function Perfil() {
   const [clave, setClave] = useState({ actual: '', nueva: '', repetir: '' })
   const [guardandoClave, setGuardandoClave] = useState(false)
   const [mensajeClave, setMensajeClave] = useState({ tipo: '', texto: '' })
+  const [panelClave, setPanelClave] = useState(false)
+
+  function abrirClave() {
+    setClave({ actual: '', nueva: '', repetir: '' })
+    setMensajeClave({ tipo: '', texto: '' })
+    setPanelClave(true)
+  }
 
   const selector = useRef(null)
   const [trabajandoFoto, setTrabajandoFoto] = useState(false)
@@ -94,6 +101,7 @@ export default function Perfil() {
     try {
       await cambiarClavePropia(clave.actual, clave.nueva)
       setClave({ actual: '', nueva: '', repetir: '' })
+      setPanelClave(false)
       setMensajeClave({ tipo: 'ok', texto: 'Contraseña actualizada. Úsala en tu próximo ingreso.' })
     } catch (error) {
       setMensajeClave({ tipo: 'error', texto: error.message })
@@ -151,32 +159,40 @@ export default function Perfil() {
             </form>
           </Card>
 
-          <Card title="Cambiar contraseña" sub="Mínimo 10 caracteres." icono={<IconCandado size={17} />}>
-            <form onSubmit={guardarClave} className="stack">
+          <Card title="Contraseña" sub="Cámbiala cuando creas que dejó de ser segura." icono={<IconCandado size={17} />}>
+            <button className="btn secondary" type="button" onClick={abrirClave}>
+              <IconCandado size={15} /> Cambiar contraseña
+            </button>
+            {mensajeClave.tipo === 'ok' ? <div className="aviso mt-16" role="status">{mensajeClave.texto}</div> : null}
+          </Card>
+
+          <PanelLateral
+            open={panelClave}
+            title="Cambiar contraseña"
+            sub="Mínimo 10 caracteres."
+            icono={<IconCandado size={17} />}
+            onClose={() => setPanelClave(false)}
+            formulario="form-clave"
+            textoEnviar="Cambiar contraseña"
+            enviando={guardandoClave}
+            deshabilitarEnvio={!clave.actual || !clave.nueva || !clave.repetir}
+          >
+            <form id="form-clave" onSubmit={guardarClave} className="stack">
               <div className="field">
                 <label htmlFor="perfil-clave-actual">Contraseña actual</label>
                 <input id="perfil-clave-actual" autoComplete="current-password" required {...campoClave('actual')} />
               </div>
-              <div className="field-row">
-                <div className="field">
-                  <label htmlFor="perfil-clave-nueva">Contraseña nueva</label>
-                  <input id="perfil-clave-nueva" autoComplete="new-password" minLength={10} maxLength={72} required {...campoClave('nueva')} />
-                </div>
-                <div className="field">
-                  <label htmlFor="perfil-clave-repetir">Repetir contraseña nueva</label>
-                  <input id="perfil-clave-repetir" autoComplete="new-password" minLength={10} maxLength={72} required {...campoClave('repetir')} />
-                </div>
+              <div className="field">
+                <label htmlFor="perfil-clave-nueva">Contraseña nueva</label>
+                <input id="perfil-clave-nueva" autoComplete="new-password" minLength={10} maxLength={72} required {...campoClave('nueva')} />
               </div>
-              {mensajeClave.texto ? (
-                <div className={mensajeClave.tipo === 'error' ? 'error-message' : 'aviso'} role="status">{mensajeClave.texto}</div>
-              ) : null}
-              <div>
-                <button className="btn" type="submit" disabled={guardandoClave || !clave.actual || !clave.nueva}>
-                  <IconCandado size={16} /> {guardandoClave ? 'Guardando…' : 'Cambiar contraseña'}
-                </button>
+              <div className="field">
+                <label htmlFor="perfil-clave-repetir">Repetir contraseña nueva</label>
+                <input id="perfil-clave-repetir" autoComplete="new-password" minLength={10} maxLength={72} required {...campoClave('repetir')} />
               </div>
+              {mensajeClave.tipo === 'error' ? <div className="error-message" role="alert">{mensajeClave.texto}</div> : null}
             </form>
-          </Card>
+          </PanelLateral>
         </div>
 
         <div className="stack">

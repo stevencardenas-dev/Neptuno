@@ -167,6 +167,47 @@ export function Modal({ open, title, sub, onClose, children, footer, ancho }) {
   )
 }
 
+/* Formulario lateral: la misma pieza que el panel de filtros. Esc lo cierra, y mientras está
+   abierto cuenta como ventana (role=dialog), así los atajos de una tecla de la página no
+   se disparan. `formulario` es el id del <form> que envía el botón de la base. */
+export function PanelLateral({ open, title, sub, icono, onClose, formulario, textoEnviar, enviando = false, deshabilitarEnvio = false, children }) {
+  const cuerpo = useRef(null)
+  useEffect(() => {
+    if (!open) return undefined
+    const anterior = document.activeElement
+    requestAnimationFrame(() => cuerpo.current?.querySelector('input, select, textarea')?.focus())
+    const alTeclear = (e) => { if (e.key === 'Escape') { e.preventDefault(); onClose?.() } }
+    document.addEventListener('keydown', alTeclear)
+    return () => { document.removeEventListener('keydown', alTeclear); anterior?.focus?.() }
+  }, [open, onClose])
+
+  if (!open) return null
+  return (
+    <>
+      <div className="filtros-telon" onClick={enviando ? undefined : onClose} aria-hidden="true" />
+      <aside className="filtros-panel" role="dialog" aria-modal="true" aria-label={title}>
+        <header>
+          <div>
+            <h2>{icono}{title}</h2>
+            {sub ? <p className="muted small" style={{ margin: '2px 0 0' }}>{sub}</p> : null}
+          </div>
+          <button type="button" className="icon-btn" onClick={onClose} disabled={enviando} aria-label="Cerrar" aria-keyshortcuts="Escape">
+            <kbd>Esc</kbd>
+            <IconCerrar size={17} />
+          </button>
+        </header>
+        <div className="filtros-campos-panel" ref={cuerpo}>{children}</div>
+        <footer>
+          <button type="button" className="btn secondary" onClick={onClose} disabled={enviando}>Cancelar</button>
+          <button type="submit" form={formulario} className="btn" disabled={enviando || deshabilitarEnvio}>
+            {enviando ? 'Guardando…' : textoEnviar}
+          </button>
+        </footer>
+      </aside>
+    </>
+  )
+}
+
 /* Fila del tipo clave / valor */
 export function KV({ items }) {
   return (
