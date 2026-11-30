@@ -30,7 +30,10 @@ test.describe('Autenticación (HU-001, HU-002)', () => {
     await iniciarSesion(page)
 
     await expect(page.getByRole('heading', { name: `Buen día, ${ADMIN.nombre}` })).toBeVisible()
-    await expect(page.getByText('Subdirección Administrativa · Rol Administrador.')).toBeVisible()
+    // El rol se dice una sola vez, en la barra superior; el subtítulo ya no lo repite.
+    await expect(page.locator('.topbar .badge', { hasText: 'Administrador' })).toBeVisible()
+    await expect(page.getByText('Rol Administrador')).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Mi perfil' })).toBeVisible()
     // Métricas reales del API: los 6 roles sembrados (ninguna prueba crea roles) y un
     // conteo de áreas, que otras pruebas pueden aumentar.
     await expect(page.getByRole('link', { name: /6\s*Roles definidos/ })).toBeVisible()
