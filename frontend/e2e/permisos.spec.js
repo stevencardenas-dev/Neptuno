@@ -12,7 +12,12 @@ test.describe('Permisos y sesión (HU-013)', () => {
     // El Auditor consulta el expediente, la bitácora y las copias que recibe; no
     // administra usuarios ni diseña flujos.
     await expect(enlacesDelMenu(page)).toHaveText(['Panel', 'Expediente', 'Copias recibidas', 'Bitácora', 'Operación'])
-    await expect(page.getByText('Tu rol todavía no tiene permisos')).toBeVisible()
+    // Su panel es el de jornada: ofrece solo lo que puede hacer (bitácora, copias, expediente)
+    // y ninguna acción de administración.
+    await expect(page.getByRole('link', { name: /Bitácora/ }).locator('kbd').first()).toHaveText('G')
+    await expect(page.getByRole('link', { name: /Copias recibidas/ }).locator('kbd').first()).toHaveText('C')
+    await expect(page.getByRole('link', { name: /Nuevo usuario/ })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: /Radicar un documento/ })).toHaveCount(0)
 
     // Escribir la URL a mano tampoco muestra la vista.
     await page.goto('/app/usuarios')
