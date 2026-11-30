@@ -1740,6 +1740,7 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--anillo);
   border-radius: 28px 28px 28px 80px;
   color: #fff;
   background:
+    radial-gradient(420px 260px at 92% 0%, rgba(228, 35, 50, 0.55), transparent 70%),
     radial-gradient(360px 240px at 0% 110%, rgba(255, 255, 255, 0.12), transparent 70%),
     linear-gradient(135deg, var(--azul-oscuro), var(--azul));
 }
@@ -1897,40 +1898,3 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--anillo);
 .sidebar-enlace-pie .avatar.foto { flex-shrink: 0; border: 2px solid rgba(255, 255, 255, 0.55); }
 .sidebar-enlace-pie.active .avatar.foto { border-color: var(--azul); }
 .menu-retraido .sidebar-enlace-pie { justify-content: center; min-height: 40px; }
-
-/* Plasma de la banda del panel: gotas rojas que se funden y se separan. */
-.pn-hero > :not(.pn-plasma):not(svg) { position: relative; z-index: 1; }
-.pn-hero-texto, .pn-hero-cifra { text-shadow: 0 1px 3px rgba(8, 12, 32, 0.5), 0 0 14px rgba(8, 12, 32, 0.45); }
-.pn-hero p { opacity: 1; }
-.pn-plasma { position: absolute; inset: 0; z-index: 0; container-type: size; pointer-events: none; filter: url(#pn-goo) blur(30px); opacity: 0.95; }
-.pn-grupo { position: absolute; left: 50%; top: 50%; width: 0; height: 0; animation-duration: var(--t); animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-direction: alternate; animation-delay: var(--ret, 0s); }
-.pn-gota { position: absolute; display: block; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); border-radius: 50%; background: radial-gradient(circle at 35% 32%, #f0424f 0%, #cf1f2d 52%, #a3121d 100%); }
-.pn-gota.sat { animation-duration: var(--t); animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-delay: var(--ret, 0s); }
-
-/* Cada grupo recorre la banda por su cuenta, con un ritmo y una trayectoria distintos. */
-.g1 { --t: 62s; --ret: -10s; animation-name: pn-ruta-1; }
-.g2 { --t: 84s; --ret: -46s; animation-name: pn-ruta-2; }
-.g3 { --t: 51s; --ret: -24s; animation-name: pn-ruta-3; }
-@keyframes pn-ruta-1 { 0% { transform: translate(34cqw, -12cqh); } 30% { transform: translate(8cqw, 26cqh); } 60% { transform: translate(-30cqw, 4cqh); } 100% { transform: translate(18cqw, -22cqh); } }
-@keyframes pn-ruta-2 { 0% { transform: translate(-36cqw, 20cqh); } 35% { transform: translate(-2cqw, -24cqh); } 70% { transform: translate(30cqw, 18cqh); } 100% { transform: translate(-14cqw, -8cqh); } }
-@keyframes pn-ruta-3 { 0% { transform: translate(4cqw, 30cqh); } 40% { transform: translate(38cqw, -18cqh); } 100% { transform: translate(-26cqw, -26cqh); } }
-
-/* Los satélites se despegan de su gota y vuelven a ella: así la mancha se fragmenta y se reúne. */
-.s1 { --t: 26s; --ret: -6s; animation-name: pn-fragmento-1; }
-.s2 { --t: 37s; --ret: -20s; animation-name: pn-fragmento-2; }
-.s3 { --t: 31s; --ret: -14s; animation-name: pn-fragmento-3; }
-.s4 { --t: 21s; --ret: -3s; animation-name: pn-fragmento-1; }
-@keyframes pn-fragmento-1 { 0%, 100% { transform: translate(0, 0); } 35% { transform: translate(15cqw, -20cqh); } 70% { transform: translate(-12cqw, 22cqh); } }
-@keyframes pn-fragmento-2 { 0%, 100% { transform: translate(4cqw, 2cqh); } 40% { transform: translate(-18cqw, -14cqh); } 75% { transform: translate(10cqw, 26cqh); } }
-@keyframes pn-fragmento-3 { 0%, 100% { transform: translate(0, 0); } 45% { transform: translate(-16cqw, 18cqh); } 80% { transform: translate(20cqw, -10cqh); } }
-
-@media (prefers-reduced-motion: reduce) {
-  .pn-grupo, .pn-gota.sat { animation: none; }
-  .g1 { transform: translate(34cqw, -12cqh); } .g2 { transform: translate(-36cqw, 20cqh); } .g3 { transform: translate(4cqw, 30cqh); }
-}
-
-/* Variante suave, para fondos claros: más tenue, con una gota azul que se mezcla con las rojas. */
-.pn-plasma.suave { filter: url(#pn-goo) blur(36px); opacity: 0.55; }
-.pn-plasma.suave .g2 .pn-gota { background: radial-gradient(circle at 35% 32%, #5b7ee0 0%, #254092 60%, #192d6b 100%); }
-.pn-saludo { position: relative; overflow: hidden; padding: 22px 28px; border: 1px solid var(--borde); border-radius: 30px 30px 8px 30px; background: var(--papel); }
-.pn-saludo > :not(.pn-plasma):not(svg) { position: relative; z-index: 1; }

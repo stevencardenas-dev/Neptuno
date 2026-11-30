@@ -10,7 +10,7 @@ import { useAtajosDeRuta } from '../../util/atajos.js'
 import { etiquetaAccion } from '../../util/bitacora.js'
 import { formatearFechaHora } from '../../util/formato.js'
 import { IconArchivo, IconConfig, IconEscudo, IconFlecha, IconFlujo, IconInfo, IconRoles, IconUsuarios } from '../../components/Icons.jsx'
-import { AccionConTecla, Plasma, fechaDeHoy, permitidas, usarMetrica, valorMetrica } from './comun.jsx'
+import { AccionConTecla, fechaDeHoy, permitidas, usarMetrica, valorMetrica } from './comun.jsx'
 
 const ACCIONES = [
   { tecla: 'U', label: 'Nuevo usuario', to: '/app/usuarios?nuevo=1', permiso: 'usuarios:crear', Icono: IconUsuarios },
@@ -51,7 +51,6 @@ export default function PanelAdmin() {
   return (
     <>
       <section className="pn-hero">
-        <Plasma />
         <div className="pn-hero-texto">
           <span className="pn-fecha">{fechaDeHoy()}</span>
           <h1>{primerNombre ? `Buen día, ${primerNombre}` : 'Buen día'}</h1>
