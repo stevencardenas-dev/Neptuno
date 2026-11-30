@@ -6,6 +6,7 @@ import {
   obtenerRol, usuariosDelRol,
 } from '../api/roles.js'
 import { useSesion } from '../sesion/SesionProvider.jsx'
+import { useAbrirNuevo } from '../util/atajos.js'
 import { TIPOS_ROL, etiquetaTipoRol, iniciales } from '../util/formato.js'
 import {
   IconCheck, IconEditar, IconEscudo, IconInfo, IconMas, IconPapelera, IconRoles, IconUsuarios,
@@ -91,6 +92,7 @@ function Roles() {
   }, [detalle.datos])
 
   const puedeCrear = puede('roles:crear')
+  useAbrirNuevo(puedeCrear, () => { setErrorAccion(''); setModal({ tipo: 'rol' }) })
   const puedeEditar = puede('roles:editar')
   const puedeEliminar = puede('roles:eliminar')
   const puedeAsignar = puede('roles:asignar-permisos')

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Filtros from '../components/Filtros.jsx'
+import { useAbrirNuevo } from '../util/atajos.js'
 import { Card, Foto, Modal, Note, PageHead } from '../components/ui.jsx'
 import { usePeticion } from '../api/usePeticion.js'
 import { listarAreas } from '../api/catalogos.js'
@@ -146,6 +147,8 @@ function Usuarios() {
   const puedeEditar = puede('usuarios:editar')
   const puedeEliminar = puede('usuarios:eliminar')
   const puedeAsignarRoles = puede('usuarios:asignar-roles')
+
+  useAbrirNuevo(puedeCrear && Boolean(areas.datos && roles.datos), () => { setErrorAccion(''); setModal({ modo: 'crear' }) })
 
   function filtrar(accion) {
     accion()

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Filtros from '../components/Filtros.jsx'
+import { useAbrirNuevo } from '../util/atajos.js'
 import { Card, KV, Modal, Note, PageHead } from '../components/ui.jsx'
 import { usePeticion } from '../api/usePeticion.js'
 import { crearRadicado, editarRadicado, listarRadicados, obtenerRadicado } from '../api/documentos.js'
@@ -538,6 +539,7 @@ export default function Radicacion() {
 
 
   const puedeCrear = puede('radicados:crear')
+  useAbrirNuevo(puedeCrear && Boolean(tipos.datos && areas.datos), () => { setErrorAccion(null); setModal({ modo: 'crear' }) })
   const puedeEditar = puede('radicados:editar')
 
   function filtrar(accion) {

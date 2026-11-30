@@ -34,10 +34,11 @@ test.describe('Autenticación (HU-001, HU-002)', () => {
     await expect(page.locator('.topbar .badge', { hasText: 'Administrador' })).toBeVisible()
     await expect(page.getByText('Rol Administrador')).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Mi perfil' })).toBeVisible()
-    // Métricas reales del API: los 6 roles sembrados (ninguna prueba crea roles) y un
+    // Cifras reales del API: los 6 roles sembrados (ninguna prueba crea roles) y un
     // conteo de áreas, que otras pruebas pueden aumentar.
-    await expect(page.getByRole('link', { name: /6\s*Roles definidos/ })).toBeVisible()
-    await expect(page.getByRole('link', { name: /\d+\s*Áreas activas/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: /Roles definidos\s*6/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: /Áreas activas\s*\d+/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: /\d+\s*usuarios activos/ })).toBeVisible()
 
     // El menú cambió con el rediseño: además de administración aparecen radicación,
     // flujo de trabajo y auditoría, y solo se ofrece lo que el rol puede hacer.
@@ -47,12 +48,11 @@ test.describe('Autenticación (HU-001, HU-002)', () => {
       'Usuarios', 'Roles y permisos', 'Parámetros',
     ])
 
-    // Las 5 métricas van en una sola fila en escritorio y no se ven como texto subrayado.
-    const metricas = page.locator('a.stat-enlace')
-    await expect(metricas).toHaveCount(5)
-    const filas = new Set(await metricas.evaluateAll((enlaces) => enlaces.map((e) => Math.round(e.getBoundingClientRect().top))))
-    expect(filas.size).toBe(1)
-    await expect(metricas.first()).toHaveCSS('text-decoration-line', 'none')
+    // Cada acción frecuente del panel trae su tecla y la tecla funciona.
+    await expect(page.getByRole('link', { name: /Nuevo usuario/ }).locator('kbd')).toHaveText('U')
+    await page.keyboard.press('u')
+    await expect(page).toHaveURL(/\/app\/usuarios$/)
+    await expect(page.getByRole('dialog', { name: 'Nuevo usuario' })).toBeVisible()
   })
 
   test('las rutas que no existen vuelven al panel', async ({ page }) => {

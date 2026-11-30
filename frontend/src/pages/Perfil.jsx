@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react'
-import { Card, Foto, KV, PageHead } from '../components/ui.jsx'
+import { Card, Foto, PageHead } from '../components/ui.jsx'
 import { useSesion } from '../sesion/SesionProvider.jsx'
 import { cambiarClavePropia, editarPerfil, quitarFoto, subirFoto } from '../api/autenticacion.js'
 import { formatearFechaHora } from '../util/formato.js'
-import { IconCandado, IconCheck, IconInfo, IconPapelera, IconUsuarios } from '../components/Icons.jsx'
+import { IconCandado, IconCheck, IconEscudo, IconInfo, IconPapelera, IconUsuarios } from '../components/Icons.jsx'
 
 /**
  * Mi perfil: cada persona edita su propio nombre y cambia su contraseña sin pasar por el
@@ -201,15 +201,33 @@ export default function Perfil() {
         </div>
 
         <div className="stack">
-          <Card title="Mi cuenta">
-            <KV items={[
-              { k: 'Correo', v: sesion?.correo ?? '—' },
-              { k: 'Área', v: sesion?.area ?? '—' },
-              { k: 'Roles', v: sesion?.roles?.join(', ') || 'Sin roles' },
-              { k: 'Permisos', v: sesion?.permisos?.length ?? 0 },
-              { k: 'Último acceso', v: sesion?.ultimoAcceso ? formatearFechaHora(sesion.ultimoAcceso) : '—' },
-            ]} />
-          </Card>
+          <section className="pf-identidad" aria-label="Mi cuenta">
+            <div className="pf-cabecera" aria-hidden="true" />
+            <div className="pf-foto">
+              <Foto nombre={sesion?.nombre} ruta="/auth/foto" version={sesion?.fotoActualizadaEn} tamano={104} />
+            </div>
+            <h2>{sesion?.nombre}</h2>
+            <p className="pf-correo">{sesion?.correo}</p>
+            <div className="pf-roles">
+              {(sesion?.roles?.length ? sesion.roles : ['Sin rol']).map((rol) => (
+                <span key={rol} className="badge azul"><IconEscudo size={12} /> {rol}</span>
+              ))}
+            </div>
+            <dl className="pf-datos">
+              <div>
+                <dt>Área</dt>
+                <dd>{sesion?.area ?? '—'}</dd>
+              </div>
+              <div>
+                <dt>Permisos</dt>
+                <dd>{sesion?.permisos?.length ?? 0}</dd>
+              </div>
+              <div className="ancho">
+                <dt>Último acceso</dt>
+                <dd>{sesion?.ultimoAcceso ? formatearFechaHora(sesion.ultimoAcceso) : '—'}</dd>
+              </div>
+            </dl>
+          </section>
         </div>
       </div>
     </>
