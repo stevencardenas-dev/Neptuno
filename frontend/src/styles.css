@@ -1484,3 +1484,13 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--anillo);
 
 .auth-card { overflow: hidden; }
 .auth-card::before { left: 0; right: 0; border-radius: 0; }
+
+/* Celular: la barra superior no cabe con logo, rol, tema y buscador. Se encoge el
+   logo, se oculta el rol (sigue en el menú) y se permite que la fila se ajuste. */
+@media (max-width: 760px) {
+  .topbar { gap: 8px; padding: 0 12px; }
+  .topbar-actions { gap: 6px; min-width: 0; }
+  .topbar-actions .badge { display: none; }
+  .logo-cliente { height: 30px; margin-left: 0; }
+  .tema-toggle { margin-right: 0; }
+}
