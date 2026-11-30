@@ -1,11 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="8" fill="#254092" />
-  <g stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none">
-    <path d="M18 14v15" />
-    <path d="M46 14v15" />
-    <path d="M32 10v19" />
-    <path d="M18 29h28" />
-    <path d="M32 29v15" />
-    <path d="M25 44l7 8 7-8" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <defs>
+    <clipPath id="circulo"><circle cx="12" cy="12" r="12" /></clipPath>
+  </defs>
+  <g clip-path="url(#circulo)">
+    <rect width="24" height="24" fill="#254092" />
+    <path d="M24 0v24H0z" fill="#e42332" />
+  </g>
+  <g transform="translate(12 12) scale(0.64) translate(-12 -11.5)" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M7 3v6.5" />
+    <path d="M17 3v6.5" />
+    <path d="M12 2v7.5" />
+    <path d="M7 9.5h10" />
+    <path d="M12 9.5V18" />
+    <path d="M9.6 18l2.4 3 2.4-3" />
   </g>
 </svg>
