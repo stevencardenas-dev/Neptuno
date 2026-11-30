@@ -10,6 +10,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -54,5 +55,20 @@ public class ControladorAutenticacion {
     @Operation(summary = "Consultar la sesión", description = "Devuelve el rol, el área y los permisos vigentes del usuario autenticado.")
     public ResponseEntity<DtoAutenticacion.Sesion> sesion(@AuthenticationPrincipal Jwt token) {
         return ResponseEntity.ok(servicio.sesionActual(ActorActual.id(token)));
+    }
+
+    @PutMapping("/perfil")
+    @Operation(summary = "Editar mi información", description = "El usuario autenticado actualiza su propio nombre.")
+    public ResponseEntity<DtoAutenticacion.Sesion> editarPerfil(@AuthenticationPrincipal Jwt token,
+                                                                @Valid @RequestBody DtoAutenticacion.PeticionPerfil peticion) {
+        return ResponseEntity.ok(servicio.editarPerfil(ActorActual.id(token), peticion));
+    }
+
+    @PutMapping("/clave")
+    @Operation(summary = "Cambiar mi contraseña", description = "Exige la contraseña actual del usuario autenticado.")
+    public ResponseEntity<Void> cambiarClave(@AuthenticationPrincipal Jwt token,
+                                             @Valid @RequestBody DtoAutenticacion.PeticionClavePropia peticion) {
+        servicio.cambiarClavePropia(ActorActual.id(token), peticion);
+        return ResponseEntity.noContent().build();
     }
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import Filtros from '../components/Filtros.jsx'
 import { Card, Modal, Note, PageHead } from '../components/ui.jsx'
 import { usePeticion } from '../api/usePeticion.js'
 import { crearFlujo, editarFlujo, listarFlujos } from '../api/workflow.js'
@@ -140,8 +141,11 @@ export default function Flujos() {
         ) : null}
       />
 
-      <div className="toolbar">
-        <label className="field grow" style={{ maxWidth: 340 }}>
+      <Filtros
+        activos={fEstado ? [{ clave: 'estado', etiqueta: 'Estado', valor: ESTADOS.find((e) => e.valor === fEstado)?.etiqueta ?? fEstado }] : []}
+        onQuitar={() => filtrar(() => setFEstado(''))}
+        onLimpiar={() => filtrar(() => setFEstado(''))}
+        buscador={(
           <input
             type="search"
             aria-label="Buscar flujos por nombre o descripción"
@@ -149,25 +153,19 @@ export default function Flujos() {
             value={fTexto}
             onChange={(e) => filtrar(() => setFTexto(e.target.value))}
           />
-        </label>
-
-        <label className="field" style={{ minWidth: 170 }}>
-          <select
-            aria-label="Estado del flujo"
-            value={fEstado}
-            onChange={(e) => filtrar(() => setFEstado(e.target.value))}
-          >
+        )}
+        resumen={<span className="badge azul"><IconFiltro size={13} /> {lista.length} de {total}</span>}
+      >
+        <div className="field">
+          <label>Estado del flujo</label>
+          <select value={fEstado} onChange={(e) => filtrar(() => setFEstado(e.target.value))}>
             <option value="">Todos los estados</option>
             {ESTADOS.map((estado) => (
               <option key={estado.valor} value={estado.valor}>{estado.etiqueta}</option>
             ))}
           </select>
-        </label>
-
-        <span className="badge azul" style={{ marginLeft: 'auto' }}>
-          <IconFiltro size={13} /> {lista.length} de {total}
-        </span>
-      </div>
+        </div>
+      </Filtros>
 
       <Card className="mt-16" tight>
         <div className="table-wrap">

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Filtros from '../components/Filtros.jsx'
 import { Card, Note, PageHead } from '../components/ui.jsx'
 import { usePeticion } from '../api/usePeticion.js'
 import { bandejaDeCopias, marcarCopiaLeida } from '../api/documentos.js'
@@ -49,14 +50,22 @@ export default function Copias() {
         ]}
       />
 
-      <div className="toolbar">
+      <Filtros
+        activos={soloNoLeidas ? [{ clave: 'noLeidas', etiqueta: 'Solo las no leídas', valor: null }] : []}
+        onQuitar={() => setSoloNoLeidas(false)}
+        onLimpiar={() => setSoloNoLeidas(false)}
+        resumen={(
+          <>
+            <span className="badge gris">{copias.length} {copias.length === 1 ? 'copia' : 'copias'}</span>
+            {!soloNoLeidas && sinLeer ? <span className="badge ambar">{sinLeer} sin leer</span> : null}
+          </>
+        )}
+      >
         <label className="check">
           <input type="checkbox" checked={soloNoLeidas} onChange={(e) => setSoloNoLeidas(e.target.checked)} />
           <span>Solo las no leídas</span>
         </label>
-        <span className="badge gris">{copias.length} {copias.length === 1 ? 'copia' : 'copias'}</span>
-        {!soloNoLeidas && sinLeer ? <span className="badge ambar">{sinLeer} sin leer</span> : null}
-      </div>
+      </Filtros>
 
       {lista.error ? <div className="error-message mt-16">{lista.error}</div> : null}
       {error ? <div className="error-message mt-16">{error.message}</div> : null}

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import Filtros from '../components/Filtros.jsx'
 import { Card, KV, Modal, Note, PageHead } from '../components/ui.jsx'
 import { usePeticion } from '../api/usePeticion.js'
 import { crearRadicado, editarRadicado, listarRadicados, obtenerRadicado } from '../api/documentos.js'
@@ -513,7 +514,6 @@ export default function Radicacion() {
   const [fOrigen, setFOrigen] = useState('')
   const [fTipo, setFTipo] = useState('')
   const [fEstado, setFEstado] = useState('')
-  const [filtrosAbiertos, setFiltrosAbiertos] = useState(true)
   const [detalle, setDetalle] = useState(null)
   const [modal, setModal] = useState(null)
   const [guardando, setGuardando] = useState(false)
@@ -536,7 +536,6 @@ export default function Radicacion() {
   const total = radicados.datos?.total ?? 0
   const totalPaginas = Math.max(1, Math.ceil(total / TAMANIO))
 
-  const filtrosAplicados = [fTexto, fCodigo, fTipo, fOrigen, fEstado].filter(Boolean).length
 
   const puedeCrear = puede('radicados:crear')
   const puedeEditar = puede('radicados:editar')
@@ -587,25 +586,16 @@ export default function Radicacion() {
         ] : []}
       />
 
-      <div className="toolbar filtros">
-        <div className="filtros-cabecera">
-          <button
-            className="btn secondary sm"
-            type="button"
-            aria-expanded={filtrosAbiertos}
-            aria-controls="filtros-radicados"
-            onClick={() => setFiltrosAbiertos((abierto) => !abierto)}
-          >
-            <IconFiltro size={14} /> Filtros{filtrosAplicados ? ` (${filtrosAplicados})` : ''}{' '}
-            <span aria-hidden="true">{filtrosAbiertos ? '▴' : '▾'}</span>
-          </button>
-          <span className="badge azul">
-            <IconFiltro size={13} /> {lista.length} de {total}
-          </span>
-        </div>
-        {filtrosAbiertos ? (
-        <div id="filtros-radicados" className="filtros-campos">
-        <label className="field grow" style={{ maxWidth: 320 }}>
+      <Filtros
+        activos={[
+          fCodigo && { clave: 'codigo', etiqueta: 'Código', valor: fCodigo },
+          fTipo && { clave: 'tipo', etiqueta: 'Tipo', valor: (tipos.datos ?? []).find((tipo) => String(tipo.id) === String(fTipo))?.nombre ?? '…' },
+          fOrigen && { clave: 'origen', etiqueta: 'Origen', valor: ORIGENES_RADICABLES.find((o) => o.valor === fOrigen)?.etiqueta ?? fOrigen },
+          fEstado && { clave: 'estado', etiqueta: 'Estado', valor: ESTADOS_RADICADO.find((e) => e.valor === fEstado)?.etiqueta ?? fEstado },
+        ].filter(Boolean)}
+        onQuitar={(clave) => filtrar(() => ({ codigo: setFCodigo, tipo: setFTipo, origen: setFOrigen, estado: setFEstado })[clave](''))}
+        onLimpiar={() => filtrar(() => { setFCodigo(''); setFTipo(''); setFOrigen(''); setFEstado('') })}
+        buscador={(
           <input
             type="search"
             aria-label="Buscar por asunto, remitente o destinatario"
@@ -613,37 +603,35 @@ export default function Radicacion() {
             value={fTexto}
             onChange={(e) => filtrar(() => setFTexto(e.target.value))}
           />
-        </label>
-        <label className="field" style={{ minWidth: 140 }}>
-          <input
-            type="search"
-            aria-label="Buscar por código de radicado"
-            placeholder="Código"
-            value={fCodigo}
-            onChange={(e) => filtrar(() => setFCodigo(e.target.value))}
-          />
-        </label>
-        <label className="field" style={{ minWidth: 170 }}>
-          <select aria-label="Tipo documental" value={fTipo} onChange={(e) => filtrar(() => setFTipo(e.target.value))}>
+        )}
+        resumen={<span className="badge azul"><IconFiltro size={13} /> {lista.length} de {total}</span>}
+      >
+        <div className="field">
+          <label>Código de radicado</label>
+          <input type="search" placeholder="Código" value={fCodigo} onChange={(e) => filtrar(() => setFCodigo(e.target.value))} />
+        </div>
+        <div className="field">
+          <label>Tipo documental</label>
+          <select value={fTipo} onChange={(e) => filtrar(() => setFTipo(e.target.value))}>
             <option value="">Todos los tipos</option>
             {(tipos.datos ?? []).map((tipo) => <option key={tipo.id} value={tipo.id}>{tipo.nombre}</option>)}
           </select>
-        </label>
-        <label className="field" style={{ minWidth: 140 }}>
-          <select aria-label="Origen" value={fOrigen} onChange={(e) => filtrar(() => setFOrigen(e.target.value))}>
+        </div>
+        <div className="field">
+          <label>Origen</label>
+          <select value={fOrigen} onChange={(e) => filtrar(() => setFOrigen(e.target.value))}>
             <option value="">Todos los orígenes</option>
             {ORIGENES_RADICABLES.map((o) => <option key={o.valor} value={o.valor}>{o.etiqueta}</option>)}
           </select>
-        </label>
-        <label className="field" style={{ minWidth: 150 }}>
-          <select aria-label="Estado" value={fEstado} onChange={(e) => filtrar(() => setFEstado(e.target.value))}>
+        </div>
+        <div className="field">
+          <label>Estado</label>
+          <select value={fEstado} onChange={(e) => filtrar(() => setFEstado(e.target.value))}>
             <option value="">Todos los estados</option>
             {ESTADOS_RADICADO.map((estado) => <option key={estado.valor} value={estado.valor}>{estado.etiqueta}</option>)}
           </select>
-        </label>
         </div>
-        ) : null}
-      </div>
+      </Filtros>
 
       {errorAccion ? <div className="error-message mt-16">{errorAccion.message}</div> : null}
 

@@ -132,6 +132,30 @@ public class ServicioAutenticacion {
         return aSesion(servicioUsuario.requerir(id));
     }
 
+    /** El usuario corrige su propio nombre; queda en la bitácora como cualquier edición. */
+    @Transactional
+    public DtoAutenticacion.Sesion editarPerfil(UUID id, DtoAutenticacion.PeticionPerfil peticion) {
+        Usuario usuario = servicioUsuario.requerir(id);
+        usuario.setNombre(peticion.nombre().trim());
+        usuarios.save(usuario);
+        eventos.publicar("usuario.editado", "usuario", usuario.getId().toString(), id, usuario.getCorreo(),
+                "El usuario " + usuario.getNombre() + " actualizó su propia información.");
+        return aSesion(usuario);
+    }
+
+    /** Cambio de la propia contraseña: se verifica la actual antes de aceptar la nueva. */
+    @Transactional
+    public void cambiarClavePropia(UUID id, DtoAutenticacion.PeticionClavePropia peticion) {
+        Usuario usuario = servicioUsuario.requerir(id);
+        if (!codificador.matches(peticion.claveActual(), usuario.getClaveHash())) {
+            throw new ErroresApi.ReglaInvalida("La contraseña actual no es correcta.");
+        }
+        if (peticion.claveActual().equals(peticion.claveNueva())) {
+            throw new ErroresApi.ReglaInvalida("La contraseña nueva debe ser distinta de la actual.");
+        }
+        servicioUsuario.cambiarClave(id, peticion.claveNueva(), id);
+    }
+
     private DtoAutenticacion.RespuestaSesion respuestaSesion(Usuario usuario) {
         List<String> permisos = servicioUsuario.permisosDe(usuario);
         ServicioTokens.Token acceso = tokens.emitirAcceso(usuario, permisos);

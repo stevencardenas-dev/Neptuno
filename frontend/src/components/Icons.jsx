@@ -130,3 +130,10 @@ export const IconDescargar = (p) => (
     <path d="M12 3.5v11" /><path d="M7.5 10.5 12 15l4.5-4.5" /><path d="M4.5 19.5h15" />
   </Svg>
 )
+
+export const IconRetraer = ({ abierto = true, ...p }) => (
+  <Svg {...p}><rect x="3.5" y="4" width="17" height="16" rx="2.5" /><path d="M9 4v16" /><path d={abierto ? 'M15.5 9.5L13 12l2.5 2.5' : 'M13 9.5l2.5 2.5-2.5 2.5'} /></Svg>
+)
+export const IconPerfil = (p) => (
+  <Svg {...p}><circle cx="12" cy="8.5" r="3.6" /><path d="M5 20c.8-3.6 3.6-5.4 7-5.4s6.2 1.8 7 5.4" /></Svg>
+)

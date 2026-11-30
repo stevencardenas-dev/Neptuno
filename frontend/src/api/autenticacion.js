@@ -15,3 +15,13 @@ export function sesionActual() {
 export function cerrarSesion(refresco) {
   return peticion('/auth/logout', { metodo: 'POST', cuerpo: refresco ? { refresco } : undefined })
 }
+
+/** El usuario edita su propio nombre; devuelve la sesión actualizada. */
+export function editarPerfil(nombre) {
+  return peticion('/auth/perfil', { metodo: 'PUT', cuerpo: { nombre } })
+}
+
+/** El usuario cambia su propia contraseña; exige la actual. */
+export function cambiarClavePropia(claveActual, claveNueva) {
+  return peticion('/auth/clave', { metodo: 'PUT', cuerpo: { claveActual, claveNueva } })
+}

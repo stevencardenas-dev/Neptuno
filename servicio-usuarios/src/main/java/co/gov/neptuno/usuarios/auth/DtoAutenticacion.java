@@ -45,6 +45,24 @@ public final class DtoAutenticacion {
             Instant ultimoAcceso) {
     }
 
+    /** Un usuario edita su propio nombre; el correo, el área y los roles los administra el administrador. */
+    public record PeticionPerfil(
+            @NotBlank(message = "El nombre completo es obligatorio")
+            @Size(max = 120, message = "El nombre no puede superar 120 caracteres")
+            String nombre) {
+    }
+
+    /** Cambio de la propia contraseña: exige la actual para que una sesión abierta no baste. */
+    public record PeticionClavePropia(
+            @NotBlank(message = "La contraseña actual es obligatoria")
+            @Size(max = 72, message = "La contraseña no puede superar 72 caracteres")
+            String claveActual,
+
+            @NotBlank(message = "La contraseña nueva es obligatoria")
+            @Size(min = 10, max = 72, message = "La contraseña nueva debe tener entre 10 y 72 caracteres")
+            String claveNueva) {
+    }
+
     public record RespuestaSesion(TokenDto acceso, TokenDto refresco, Sesion sesion) {
     }
 

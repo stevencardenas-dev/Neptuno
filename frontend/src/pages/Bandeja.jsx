@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Filtros from '../components/Filtros.jsx'
 import { Card, KV, Modal, Note, PageHead } from '../components/ui.jsx'
 import { usePeticion } from '../api/usePeticion.js'
 import { consultarTramite, ejecutarTarea, firmarTarea, liberarTarea, listarBandeja, tomarTarea } from '../api/workflow.js'
@@ -290,8 +291,12 @@ function AtenderTarea({ tarea, onCerrar, onHecho, puedeFirmar }) {
   )
 }
 
+const ORDEN_INICIAL = 'VENCIMIENTO'
+const ORDENES = { VENCIMIENTO: 'Por vencimiento', RECIENTES: 'Más recientes', ANTIGUOS: 'Más antiguas' }
+const FILTROS_INICIALES = { tipoDocumentalId: '', origen: '', orden: ORDEN_INICIAL, vencidas: false, desde: '', hasta: '' }
+
 export default function Bandeja() {
-  const [filtros, setFiltros] = useState({ tipoDocumentalId: '', origen: '', orden: 'VENCIMIENTO', vencidas: false, desde: '', hasta: '' })
+  const [filtros, setFiltros] = useState(FILTROS_INICIALES)
   const tipos = usePeticion(() => listarTiposDocumentales({ estado: 'ACTIVO', tamano: 100 }), [])
   const bandeja = usePeticion(() => listarBandeja(filtros), [filtros])
   const [atendiendo, setAtendiendo] = useState(null)
@@ -299,14 +304,26 @@ export default function Bandeja() {
 
   const tareas = bandeja.datos ?? []
   const sinTomar = tareas.filter((tarea) => tarea.estado === 'PENDIENTE').length
-  const conFiltros = Boolean(filtros.tipoDocumentalId || filtros.origen || filtros.vencidas || filtros.desde || filtros.hasta || filtros.orden !== 'VENCIMIENTO')
+  const tipoElegido = (tipos.datos ?? []).find((tipo) => String(tipo.id) === String(filtros.tipoDocumentalId))
+  const activos = [
+    filtros.tipoDocumentalId && { clave: 'tipoDocumentalId', etiqueta: 'Tipo', valor: tipoElegido?.nombre ?? '…' },
+    filtros.origen && { clave: 'origen', etiqueta: 'Origen', valor: etiquetaOrigen(filtros.origen) },
+    filtros.orden !== ORDEN_INICIAL && { clave: 'orden', etiqueta: 'Orden', valor: ORDENES[filtros.orden] },
+    filtros.desde && { clave: 'desde', etiqueta: 'Desde', valor: formatearFecha(filtros.desde) },
+    filtros.hasta && { clave: 'hasta', etiqueta: 'Hasta', valor: formatearFecha(filtros.hasta) },
+    filtros.vencidas && { clave: 'vencidas', etiqueta: 'Solo vencidas', valor: null },
+  ].filter(Boolean)
+
+  function quitar(clave) {
+    setFiltros((actuales) => ({ ...actuales, [clave]: clave === 'vencidas' ? false : clave === 'orden' ? ORDEN_INICIAL : '' }))
+  }
 
   function cambiar(campo, valor) {
     setFiltros((actuales) => ({ ...actuales, [campo]: valor }))
   }
 
   function limpiar() {
-    setFiltros({ tipoDocumentalId: '', origen: '', orden: 'VENCIMIENTO', vencidas: false, desde: '', hasta: '' })
+    setFiltros(FILTROS_INICIALES)
   }
 
   return (
@@ -321,35 +338,50 @@ export default function Bandeja() {
         ]}
       />
 
-      <div className="toolbar" style={{ flexWrap: 'wrap' }}>
-        <span className="badge azul"><IconBandeja size={13} /> {tareas.length} {tareas.length === 1 ? 'tarea' : 'tareas'}</span>
-        <span className="badge gris">{sinTomar} sin tomar</span>
-
-        <select aria-label="Tipo documental" value={filtros.tipoDocumentalId} onChange={(e) => cambiar('tipoDocumentalId', e.target.value)}>
-          <option value="">Todos los tipos</option>
-          {(tipos.datos ?? []).map((tipo) => <option key={tipo.id} value={tipo.id}>{tipo.nombre}</option>)}
-        </select>
-        <select aria-label="Origen" value={filtros.origen} onChange={(e) => cambiar('origen', e.target.value)}>
-          <option value="">Todos los orígenes</option>
-          <option value="INTERNO">Interno</option>
-          <option value="EXTERNO">Externo</option>
-          <option value="RECIBIDO">Recibido</option>
-        </select>
-        <select aria-label="Orden" value={filtros.orden} onChange={(e) => cambiar('orden', e.target.value)}>
-          <option value="VENCIMIENTO">Por vencimiento</option>
-          <option value="RECIENTES">Más recientes</option>
-          <option value="ANTIGUOS">Más antiguas</option>
-        </select>
-        <input type="date" aria-label="Creadas desde" value={filtros.desde} onChange={(e) => cambiar('desde', e.target.value)} />
-        <input type="date" aria-label="Creadas hasta" value={filtros.hasta} onChange={(e) => cambiar('hasta', e.target.value)} />
+      <Filtros
+        activos={activos}
+        onQuitar={quitar}
+        onLimpiar={limpiar}
+        resumen={(
+          <>
+            <span className="badge azul"><IconBandeja size={13} /> {tareas.length} {tareas.length === 1 ? 'tarea' : 'tareas'}</span>
+            <span className="badge gris">{sinTomar} sin tomar</span>
+            <span className="grow" />
+          </>
+        )}
+      >
+        <div className="field"><label>Tipo documental</label>
+          <select value={filtros.tipoDocumentalId} onChange={(e) => cambiar('tipoDocumentalId', e.target.value)}>
+            <option value="">Todos los tipos</option>
+            {(tipos.datos ?? []).map((tipo) => <option key={tipo.id} value={tipo.id}>{tipo.nombre}</option>)}
+          </select>
+        </div>
+        <div className="field"><label>Origen</label>
+          <select value={filtros.origen} onChange={(e) => cambiar('origen', e.target.value)}>
+            <option value="">Todos los orígenes</option>
+            <option value="INTERNO">Interno</option>
+            <option value="EXTERNO">Externo</option>
+            <option value="RECIBIDO">Recibido</option>
+          </select>
+        </div>
+        <div className="field"><label>Orden</label>
+          <select value={filtros.orden} onChange={(e) => cambiar('orden', e.target.value)}>
+            {Object.entries(ORDENES).map(([valor, texto]) => <option key={valor} value={valor}>{texto}</option>)}
+          </select>
+        </div>
+        <div className="field-row">
+          <div className="field"><label>Creadas desde</label>
+            <input type="date" value={filtros.desde} onChange={(e) => cambiar('desde', e.target.value)} />
+        </div>
+          <div className="field"><label>Creadas hasta</label>
+            <input type="date" value={filtros.hasta} onChange={(e) => cambiar('hasta', e.target.value)} />
+        </div>
+        </div>
         <label className="check">
           <input type="checkbox" checked={filtros.vencidas} onChange={(e) => cambiar('vencidas', e.target.checked)} />
           <span>Solo vencidas</span>
         </label>
-        {conFiltros ? (
-          <button className="btn ghost sm" type="button" onClick={limpiar}>Limpiar filtros</button>
-        ) : null}
-      </div>
+      </Filtros>
 
       {bandeja.error ? <div className="error-message mt-16">{bandeja.error}</div> : null}
 

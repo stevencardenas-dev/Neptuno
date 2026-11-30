@@ -58,7 +58,7 @@ function Panel() {
     <>
       <PageHead
         title={primerNombre ? `Buen día, ${primerNombre}` : 'Buen día'}
-        sub={`${sesion?.area ?? 'Sin área'} · Rol ${sesion?.rolPrincipal ?? 'sin asignar'}.`}
+        sub="Resumen de tu espacio de trabajo."
       />
 
       {metricas.length ? (
@@ -98,7 +98,7 @@ function Panel() {
             {sesion ? (
               <KV items={[
                 { k: 'Área', v: sesion.area ?? '—' },
-                { k: 'Roles', v: sesion.roles?.join(', ') || 'Sin roles' },
+                ...(sesion.roles?.length > 1 ? [{ k: 'Roles', v: sesion.roles.join(', ') }] : []),
                 { k: 'Permisos', v: sesion.permisos?.length ?? 0 },
                 { k: 'Inicio de sesión', v: formatearFecha(sesion.ultimoAcceso) },
               ]} />

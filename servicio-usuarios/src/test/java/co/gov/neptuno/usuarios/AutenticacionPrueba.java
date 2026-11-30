@@ -132,4 +132,64 @@ class AutenticacionPrueba extends PruebaBase {
 
         assertThat(iniciarSesion(correo, "Otra*Clave2026")).isNotBlank();
     }
+
+    @Test
+    @DisplayName("Perfil: cualquier usuario edita su propio nombre sin permisos de administración")
+    void editaSuPropioNombre() throws Exception {
+        String admin = tokenAdmin();
+        String correo = correoUnico();
+        crearUsuario(admin, "Nombre Original", correo, List.of(rolPorNombre(admin, "Auditor")));
+        String propio = iniciarSesion(correo, CLAVE_NUEVA);
+
+        ejecutar(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .put("/api/usuarios/auth/perfil")
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content(cuerpo(Map.of("nombre", "  Nombre Corregido  "))), propio, 200);
+
+        mockMvc.perform(get("/api/usuarios/auth/sesion").header("Authorization", "Bearer " + propio))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombre").value("Nombre Corregido"))
+                .andExpect(jsonPath("$.correo").value(correo));
+
+        ejecutar(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .put("/api/usuarios/auth/perfil")
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content(cuerpo(Map.of("nombre", "  "))), propio, 400);
+    }
+
+    @Test
+    @DisplayName("Perfil: cambiar la propia contraseña exige la actual y una nueva distinta")
+    void cambiaSuPropiaClave() throws Exception {
+        String admin = tokenAdmin();
+        String correo = correoUnico();
+        crearUsuario(admin, "Usuario Clave Propia", correo, List.of(rolPorNombre(admin, "Auditor")));
+        String propio = iniciarSesion(correo, CLAVE_NUEVA);
+
+        // Con la actual equivocada se rechaza y la contraseña no cambia.
+        ejecutar(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .put("/api/usuarios/auth/clave")
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content(cuerpo(Map.of("claveActual", "equivocada-123", "claveNueva", "Propia*Clave2026"))), propio, 400);
+        // Una nueva igual a la actual tampoco sirve.
+        ejecutar(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .put("/api/usuarios/auth/clave")
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content(cuerpo(Map.of("claveActual", CLAVE_NUEVA, "claveNueva", CLAVE_NUEVA))), propio, 400);
+
+        ejecutar(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .put("/api/usuarios/auth/clave")
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content(cuerpo(Map.of("claveActual", CLAVE_NUEVA, "claveNueva", "Propia*Clave2026"))), propio, 204);
+
+        assertThat(iniciarSesion(correo, "Propia*Clave2026")).isNotBlank();
+    }
+
+    @Test
+    @DisplayName("Perfil: las rutas propias exigen sesión")
+    void rutasPropiasExigenSesion() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/usuarios/auth/perfil")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content(cuerpo(Map.of("nombre", "Intruso"))))
+                .andExpect(status().isUnauthorized());
+    }
 }

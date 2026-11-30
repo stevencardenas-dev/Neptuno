@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Filtros from '../components/Filtros.jsx'
 import { Card, Modal, Note, PageHead, Person } from '../components/ui.jsx'
 import { usePeticion } from '../api/usePeticion.js'
 import { listarAreas } from '../api/catalogos.js'
@@ -197,32 +198,40 @@ function Usuarios() {
         actions={puedeCrear ? [<button key="n" className="btn" type="button" disabled={!areas.datos || !roles.datos} onClick={() => { setErrorAccion(''); setModal({ modo: 'crear' }) }}><IconMas size={16} /> Nuevo usuario</button>] : []}
       />
 
-      <div className="toolbar">
-        <label className="field grow" style={{ maxWidth: 340 }}>
+      <Filtros
+        activos={[
+          fRol && { clave: 'rol', etiqueta: 'Rol', valor: (roles.datos ?? []).find((rol) => String(rol.id) === String(fRol))?.nombre ?? '…' },
+          fEstado && { clave: 'estado', etiqueta: 'Estado', valor: fEstado === 'ACTIVO' ? 'Activo' : 'Inactivo' },
+        ].filter(Boolean)}
+        onQuitar={(clave) => filtrar(() => (clave === 'rol' ? setFRol('') : setFEstado('')))}
+        onLimpiar={() => filtrar(() => { setFRol(''); setFEstado('') })}
+        buscador={(
           <input
             type="search"
+            aria-label="Buscar por nombre o correo"
             placeholder="Buscar por nombre o correo…"
             value={fNombre}
             onChange={(e) => filtrar(() => setFNombre(e.target.value))}
           />
-        </label>
-        <label className="field" style={{ minWidth: 180 }}>
+        )}
+        resumen={<span className="badge azul"><IconFiltro size={13} /> {lista.length} de {total}</span>}
+      >
+        <div className="field">
+          <label>Rol</label>
           <select value={fRol} onChange={(e) => filtrar(() => setFRol(e.target.value))}>
             <option value="">Todos los roles</option>
             {(roles.datos ?? []).map((rol) => <option key={rol.id} value={rol.id}>{rol.nombre}</option>)}
           </select>
-        </label>
-        <label className="field" style={{ minWidth: 150 }}>
+        </div>
+        <div className="field">
+          <label>Estado</label>
           <select value={fEstado} onChange={(e) => filtrar(() => setFEstado(e.target.value))}>
             <option value="">Todos los estados</option>
             <option value="ACTIVO">Activo</option>
             <option value="INACTIVO">Inactivo</option>
           </select>
-        </label>
-        <span className="badge azul" style={{ marginLeft: 'auto' }}>
-          <IconFiltro size={13} /> {lista.length} de {total}
-        </span>
-      </div>
+        </div>
+      </Filtros>
 
       {errorAccion ? <div className="error-message mt-16">{errorAccion}</div> : null}
 

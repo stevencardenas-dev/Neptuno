@@ -60,6 +60,14 @@ export function SesionProvider({ children }) {
           setGuardada(null)
         }
       },
+      // Tras editar el perfil se reemplaza la sesión guardada: el nombre cambia sin volver a entrar.
+      actualizarSesion: (nueva) => {
+        const actual = leerSesion()
+        if (!actual) return
+        const siguiente = { ...actual, sesion: { ...actual.sesion, ...nueva } }
+        guardarSesion(siguiente)
+        setGuardada(siguiente)
+      },
       puede: (permiso) => sesion?.permisos?.includes(permiso) ?? false,
     }
   }, [guardada, perdida])

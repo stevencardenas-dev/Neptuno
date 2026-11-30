@@ -11,6 +11,7 @@ import Grupos from './pages/Grupos.jsx'
 import Login from './pages/Login.jsx'
 import Operacion from './pages/Operacion.jsx'
 import Panel from './pages/Panel.jsx'
+import Perfil from './pages/Perfil.jsx'
 import Plantillas from './pages/Plantillas.jsx'
 import Radicacion from './pages/Radicacion.jsx'
 import Roles from './pages/Roles.jsx'
@@ -51,6 +52,7 @@ function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/app" element={<RequiereSesion><Layout /></RequiereSesion>}>
         <Route index element={<Panel />} />
+        <Route path="perfil" element={<Perfil />} />
         <Route path="radicacion" element={<RequierePermiso permiso="radicados:consultar"><Radicacion /></RequierePermiso>} />
         <Route path="expediente" element={<RequierePermiso permisos={['expediente:ver', 'expediente:administrar']}><Expediente /></RequierePermiso>} />
         <Route path="plantillas" element={<RequierePermiso permisos={['plantillas:usar', 'plantillas:administrar']}><Plantillas /></RequierePermiso>} />

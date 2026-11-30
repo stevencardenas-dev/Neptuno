@@ -1,16 +1,44 @@
 import { useEffect, useRef } from 'react'
 import { iniciales } from '../util/formato.js'
+import { esTeclaLibre } from '../util/atajos.js'
 import { IconCerrar } from './Icons.jsx'
 
 /* Encabezado de vista */
 export function PageHead({ title, sub, actions }) {
+  const acciones = useRef(null)
+
+  // Atajo «N»: pulsa el botón principal de la vista (el rojo, el de crear). Los botones
+  // secundarios, fantasma y de peligro nunca se disparan solos.
+  useEffect(() => {
+    const principal = () => acciones.current?.querySelector('.btn:not(.secondary):not(.ghost):not(.danger):not(:disabled)')
+    const boton = principal()
+    if (boton && !boton.dataset.atajo) {
+      boton.dataset.atajo = 'N'
+      boton.setAttribute('aria-keyshortcuts', 'N')
+      boton.title = `${boton.textContent.trim()} (N)`
+      const tecla = document.createElement('kbd')
+      tecla.className = 'btn-kbd'
+      tecla.textContent = 'N'
+      boton.append(tecla)
+    }
+    const alTeclear = (e) => {
+      if (!esTeclaLibre(e, 'n')) return
+      const el = principal()
+      if (!el) return
+      e.preventDefault()
+      el.click()
+    }
+    window.addEventListener('keydown', alTeclear)
+    return () => window.removeEventListener('keydown', alTeclear)
+  })
+
   return (
     <div className="page-head">
       <div>
         <h1>{title}</h1>
         {sub ? <p className="sub">{sub}</p> : null}
       </div>
-      {actions ? <div className="page-actions">{actions}</div> : null}
+      {actions ? <div className="page-actions" ref={acciones}>{actions}</div> : null}
     </div>
   )
 }

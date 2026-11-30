@@ -4,7 +4,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { useSesion } from '../sesion/SesionProvider.jsx'
 import {
   IconArchivo, IconBandeja, IconBuscar, IconCarpeta, IconConfig, IconDocumentos, IconEscudo, IconFlujo,
-  IconResumen, IconRoles, IconSalir, IconTridente, IconUsuarios,
+  IconPerfil, IconResumen, IconRetraer, IconRoles, IconSalir, IconTridente, IconUsuarios,
 } from './Icons.jsx'
 
 // Cada vista con `permiso` solo se ofrece si la sesión trae ese permiso (HU-013).
@@ -63,6 +63,7 @@ const secciones = {
   '/app/grupos': 'Flujo de trabajo',
   '/app/bitacora': 'Auditoría',
   '/app/operacion': 'Auditoría',
+  '/app/perfil': 'Mi perfil',
   '/app/usuarios': 'Administración',
   '/app/roles': 'Administración',
   '/app/configuracion': 'Administración',
@@ -78,6 +79,13 @@ function Layout() {
   const navigate = useNavigate()
   const { sesion, cerrar, puede } = useSesion()
   const [tema, setTema] = useState(temaActual)
+  const [retraido, setRetraido] = useState(() => {
+    try { return window.localStorage.getItem('neptuno.menu-retraido') === '1' } catch { return false }
+  })
+  const alternarMenu = () => setRetraido((actual) => {
+    try { window.localStorage.setItem('neptuno.menu-retraido', actual ? '0' : '1') } catch { /* sin almacenamiento */ }
+    return !actual
+  })
   const seccion = Object.entries(secciones)
     .filter(([ruta]) => pathname === ruta || pathname.startsWith(`${ruta}/`))
     .sort(([uno], [otro]) => otro.length - uno.length)[0]?.[1] ?? 'Gestión documental'
@@ -99,6 +107,18 @@ function Layout() {
   )
   const filtrados = destinos.filter((destino) =>
     `${destino.seccion} ${destino.label}`.toLocaleLowerCase('es').includes(consulta.toLocaleLowerCase('es')))
+
+  // Ctrl + B retrae o expande el menú lateral.
+  useEffect(() => {
+    const alPresionar = (evento) => {
+      if ((evento.ctrlKey || evento.metaKey) && !evento.altKey && evento.key.toLowerCase() === 'b') {
+        evento.preventDefault()
+        alternarMenu()
+      }
+    }
+    window.addEventListener('keydown', alPresionar)
+    return () => window.removeEventListener('keydown', alPresionar)
+  }, [])
 
   useEffect(() => {
     const alPresionar = (evento) => {
@@ -130,7 +150,7 @@ function Layout() {
   }
 
   return (
-    <div className="app">
+    <div className={`app${retraido ? ' menu-retraido' : ''}`}>
       <a className="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
       <aside className="sidebar" aria-label="Navegación principal">
         <Link className="sidebar-brand" to="/app">
@@ -148,7 +168,7 @@ function Layout() {
             <div className="sidebar-section">{g.titulo}</div>
             <nav className="sidebar-nav">
               {g.enlaces.map(({ to, end, label, Icono }) => (
-                <NavLink key={to} to={to} end={end}>
+                <NavLink key={to} to={to} end={end} title={retraido ? label : undefined}>
                   <Icono size={18} />
                   <span>{label}</span>
                 </NavLink>
@@ -158,20 +178,21 @@ function Layout() {
         ))}
 
         <div className="sidebar-pie">
-          <button className="sidebar-salir" type="button" onClick={salir}>
+          <NavLink to="/app/perfil" className="sidebar-enlace-pie" title={retraido ? 'Mi perfil' : undefined}>
+            <IconPerfil size={18} />
+            <span>Mi perfil</span>
+          </NavLink>
+          <button className="sidebar-salir" type="button" onClick={salir} title={retraido ? 'Cerrar sesión' : undefined}>
             <IconSalir size={18} />
             <span>Cerrar sesión</span>
           </button>
-
-          <div className="sidebar-user">
-            <span className="avatar">{sesion?.iniciales ?? '··'}</span>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <strong title={sesion?.nombre}>{sesion?.nombre ?? 'Sesión sin datos'}</strong>
-              <small title={[sesion?.rolPrincipal, sesion?.area].filter(Boolean).join(' · ')}>
-                {sesion?.area ?? sesion?.rolPrincipal ?? 'Sin datos'}
-              </small>
-            </div>
-          </div>
+          <button className="sidebar-retraer" type="button" onClick={alternarMenu} aria-keyshortcuts="Control+B"
+            title={retraido ? 'Expandir menú (Ctrl+B)' : 'Retraer menú (Ctrl+B)'}
+            aria-label={retraido ? 'Expandir menú' : 'Retraer menú'}>
+            <IconRetraer size={18} abierto={!retraido} />
+            <span>Retraer</span>
+            <kbd>Ctrl B</kbd>
+          </button>
         </div>
       </aside>
 

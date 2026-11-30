@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import Filtros from '../components/Filtros.jsx'
 import { Card, KV, Modal, Note, PageHead } from '../components/ui.jsx'
 import { usePeticion } from '../api/usePeticion.js'
 import { facetasBitacora, listarBitacora, verificarCadena } from '../api/auditoria.js'
@@ -247,84 +248,59 @@ export default function Bitacora() {
 
       <EstadoCadena cadena={cadena} />
 
-      <div className="toolbar mt-16">
-        <label className="field" style={{ minWidth: 175 }}>
-          <span className="k">Servicio</span>
-          <select
-            value={fServicio}
-            disabled={!puedeFiltrar}
-            onChange={(e) => filtrar(() => setFServicio(e.target.value))}
-          >
-            <option value="">Todos</option>
-            {valores.servicios.map((valor) => (
-              <option key={valor} value={valor}>{etiquetaServicio(valor)}</option>
-            ))}
-          </select>
-        </label>
-
-        <label className="field" style={{ minWidth: 190 }}>
-          <span className="k">Acción</span>
-          <select
-            value={fTipo}
-            disabled={!puedeFiltrar}
-            onChange={(e) => filtrar(() => setFTipo(e.target.value))}
-          >
-            <option value="">Todas</option>
-            {valores.tipos.map((valor) => (
-              <option key={valor} value={valor}>{etiquetaAccion(valor)}</option>
-            ))}
-          </select>
-        </label>
-
-        <label className="field" style={{ minWidth: 140 }}>
-          <span className="k">Entidad</span>
-          <select
-            value={fEntidad}
-            disabled={!puedeFiltrar}
-            onChange={(e) => filtrar(() => setFEntidad(e.target.value))}
-          >
-            <option value="">Todas</option>
-            {valores.entidades.map((valor) => <option key={valor} value={valor}>{valor}</option>)}
-          </select>
-        </label>
-
-        <label className="field" style={{ minWidth: 190 }}>
-          <span className="k">Actor</span>
-          <select
-            value={fActor}
-            disabled={!puedeFiltrar}
-            onChange={(e) => filtrar(() => setFActor(e.target.value))}
-          >
-            <option value="">Cualquiera</option>
-            {valores.actores.map((valor) => <option key={valor} value={valor}>{valor}</option>)}
-          </select>
-        </label>
-
-        <label className="field" style={{ minWidth: 150 }}>
-          <span className="k">Desde</span>
-          <input
-            type="date"
-            value={fDesde}
-            max={fHasta || undefined}
-            disabled={!puedeFiltrar}
-            onChange={(e) => filtrar(() => setFDesde(e.target.value))}
-          />
-        </label>
-
-        <label className="field" style={{ minWidth: 150 }}>
-          <span className="k">Hasta</span>
-          <input
-            type="date"
-            value={fHasta}
-            min={fDesde || undefined}
-            disabled={!puedeFiltrar}
-            onChange={(e) => filtrar(() => setFHasta(e.target.value))}
-          />
-        </label>
-
-        <span className="badge azul" style={{ marginLeft: 'auto' }}>
-          <IconFiltro size={13} /> {lista.length} de {total}
-        </span>
+      <div className="mt-16">
+        <Filtros
+          activos={[
+            fServicio && { clave: 'servicio', etiqueta: 'Servicio', valor: etiquetaServicio(fServicio) },
+            fTipo && { clave: 'tipo', etiqueta: 'Acción', valor: etiquetaAccion(fTipo) },
+            fEntidad && { clave: 'entidad', etiqueta: 'Entidad', valor: fEntidad },
+            fActor && { clave: 'actor', etiqueta: 'Actor', valor: fActor },
+            fDesde && { clave: 'desde', etiqueta: 'Desde', valor: fDesde },
+            fHasta && { clave: 'hasta', etiqueta: 'Hasta', valor: fHasta },
+          ].filter(Boolean)}
+          onQuitar={(clave) => filtrar(() => ({ servicio: setFServicio, tipo: setFTipo, entidad: setFEntidad, actor: setFActor, desde: setFDesde, hasta: setFHasta })[clave](''))}
+          onLimpiar={() => filtrar(() => { setFServicio(''); setFTipo(''); setFEntidad(''); setFActor(''); setFDesde(''); setFHasta('') })}
+          resumen={<span className="badge azul"><IconFiltro size={13} /> {lista.length} de {total}</span>}
+        >
+          <div className="field">
+            <label>Servicio</label>
+            <select value={fServicio} disabled={!puedeFiltrar} onChange={(e) => filtrar(() => setFServicio(e.target.value))}>
+              <option value="">Todos</option>
+              {valores.servicios.map((valor) => <option key={valor} value={valor}>{etiquetaServicio(valor)}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label>Acción</label>
+            <select value={fTipo} disabled={!puedeFiltrar} onChange={(e) => filtrar(() => setFTipo(e.target.value))}>
+              <option value="">Todas</option>
+              {valores.tipos.map((valor) => <option key={valor} value={valor}>{etiquetaAccion(valor)}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label>Entidad</label>
+            <select value={fEntidad} disabled={!puedeFiltrar} onChange={(e) => filtrar(() => setFEntidad(e.target.value))}>
+              <option value="">Todas</option>
+              {valores.entidades.map((valor) => <option key={valor} value={valor}>{valor}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label>Actor</label>
+            <select value={fActor} disabled={!puedeFiltrar} onChange={(e) => filtrar(() => setFActor(e.target.value))}>
+              <option value="">Cualquiera</option>
+              {valores.actores.map((valor) => <option key={valor} value={valor}>{valor}</option>)}
+            </select>
+          </div>
+          <div className="field-row">
+            <div className="field">
+              <label>Desde</label>
+              <input type="date" value={fDesde} max={fHasta || undefined} disabled={!puedeFiltrar} onChange={(e) => filtrar(() => setFDesde(e.target.value))} />
+            </div>
+            <div className="field">
+              <label>Hasta</label>
+              <input type="date" value={fHasta} min={fDesde || undefined} disabled={!puedeFiltrar} onChange={(e) => filtrar(() => setFHasta(e.target.value))} />
+            </div>
+          </div>
+        </Filtros>
       </div>
 
       {!puedeFiltrar ? (
