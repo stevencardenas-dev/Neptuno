@@ -3,15 +3,15 @@ import { useEffect, useState } from 'react'
 /**
  * Fondo del ingreso: fotos de La Mejor que se funden una en otra. Son decorativas, así que
  * no se anuncian a un lector de pantalla; sí se pueden pausar. Avanzan solas, de derecha a
- * izquierda, salvo que la persona haya pedido "reducir movimiento" en su sistema. Las imágenes se sirven desde este mismo origen (public/login).
+ * izquierda, salvo que la persona haya pedido "reducir movimiento" en su sistema. Las imágenes se sirven desde este mismo origen (public/fotos-login).
  *
  * El contraste del formulario no depende de la foto: encima va un filtro azul de la marca
  * con un toque de rojo, y la tarjeta es opaca.
  */
 const DIAPOSITIVAS = [
-  { src: '/login/planta.jpg', pie: 'Planta de producción' },
-  { src: '/login/equipo.jpg', pie: 'Nuestra gente' },
-  { src: '/login/evento.jpg', pie: 'Una empresa familiar' },
+  { src: '/fotos-login/planta.jpg', pie: 'Planta de producción' },
+  { src: '/fotos-login/equipo.jpg', pie: 'Nuestra gente' },
+  { src: '/fotos-login/evento.jpg', pie: 'Una empresa familiar' },
 ]
 const INTERVALO = 7000
 
