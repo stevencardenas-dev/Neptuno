@@ -1,15 +1,16 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useMemo, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import Filtros from '../components/Filtros.jsx'
 import { useAbrirNuevo } from '../util/atajos.js'
 import { Card, KV, Modal, Note, PageHead } from '../components/ui.jsx'
 import { usePeticion } from '../api/usePeticion.js'
-import { cargarArchivosDeRadicado, crearRadicado, editarRadicado, listarRadicados, obtenerRadicado } from '../api/documentos.js'
+import { arbolExpediente, cargarArchivosDeRadicado, crearRadicado, editarRadicado, listarRadicados, obtenerRadicado } from '../api/documentos.js'
 import { AnexosRadicado, TIPOS_DE_ANEXO } from '../components/AnexosRadicado.jsx'
 import { CopiasYPlantillas } from '../components/CopiasYPlantillas.jsx'
 import { listarAreas, listarEntidades, listarTiposDocumentales } from '../api/catalogos.js'
 import { flujosDisponibles, iniciarTramite, tramiteDeRadicado } from '../api/workflow.js'
 import { useSesion } from '../sesion/SesionProvider.jsx'
+import { indexarCarpetas } from '../util/expediente.js'
 import {
   CLASES, ESTADOS_RADICADO, ORIGENES_RADICABLES, etiquetaClase, etiquetaEstadoRadicado,
   etiquetaOrigen, formatearDia, formatearFecha, hoyLocal, soloDia,
@@ -85,9 +86,10 @@ function TramiteRadicado({ radicadoId, estado, onEnviar }) {
 }
 
 /** HU-020: detalle del radicado, consultado al abrirlo para no fiarse de la fila. */
-function DetalleRadicado({ id, tipos, areas, entidades, errorAnexos, onCerrar, onEditar, onEnviarFlujo }) {
+function DetalleRadicado({ id, tipos, areas, entidades, carpetas, errorAnexos, onCerrar, onEditar, onEnviarFlujo }) {
   const consulta = usePeticion(() => obtenerRadicado(id), [id])
   const r = consulta.datos
+  const carpeta = carpetas.get(r?.carpetaId)
   const navegar = useNavigate()
   const { puede } = useSesion()
   // HU-046: el historial del documento lo arma ms-audit-infra con los eventos que publica
@@ -144,6 +146,11 @@ function DetalleRadicado({ id, tipos, areas, entidades, errorAnexos, onCerrar, o
             { k: 'Remitente', v: r.remitente },
             { k: 'Destinatario', v: r.destinatario },
             { k: 'Fecha del documento', v: formatearDia(r.fechaDocumento) },
+            {
+              k: 'Expediente',
+              v: carpeta ? <Link to={`/app/expediente?carpeta=${carpeta.id}`}>{carpeta.ruta}</Link>
+                : r.carpetaId ? 'Archivado en una carpeta' : 'Sin archivar',
+            },
           ]} />
 
           {r.comentarios ? (
@@ -174,7 +181,7 @@ function DetalleRadicado({ id, tipos, areas, entidades, errorAnexos, onCerrar, o
 }
 
 /** HU-017…HU-021, HU-024, HU-039, HU-040: metadatos del radicado. */
-function FormularioRadicado({ radicado, tipos, areas, entidades, guardando, error, onCerrar, onGuardar }) {
+function FormularioRadicado({ radicado, tipos, areas, entidades, expediente, carpetas, puedeArchivar, guardando, error, onCerrar, onGuardar }) {
   const esEdicion = Boolean(radicado)
   const { puede } = useSesion()
   const puedeRecibido = puede('radicados:radicar-recibido')
@@ -192,6 +199,7 @@ function FormularioRadicado({ radicado, tipos, areas, entidades, guardando, erro
   )
   const [areaId, setAreaId] = useState(radicado?.areaId ?? '')
   const [entidadId, setEntidadId] = useState(radicado?.entidadId ?? '')
+  const [carpetaId, setCarpetaId] = useState(radicado?.carpetaId ?? '')
   const [asunto, setAsunto] = useState(radicado?.asunto ?? '')
   const [remitente, setRemitente] = useState(radicado?.remitente ?? '')
   const [destinatario, setDestinatario] = useState(radicado?.destinatario ?? '')
@@ -202,6 +210,8 @@ function FormularioRadicado({ radicado, tipos, areas, entidades, guardando, erro
   const tiposDisponibles = activos(tipos, tipoDocumentalId).filter((tipo) => (tipo.origenes ?? []).includes(origen))
   // HU-024: solo quien tenga el permiso puede radicar documentos Recibido.
   const origenes = ORIGENES_RADICABLES.filter((o) => o.valor !== 'RECIBIDO' || puedeRecibido)
+  const destinos = [...carpetas.values()].filter(({ nivel }) => nivel === 'CARGAR' || nivel === 'ADMINISTRAR')
+  const carpetaActual = radicado?.carpetaId
 
   function cambiarOrigen(valor) {
     setOrigen(valor)
@@ -223,6 +233,7 @@ function FormularioRadicado({ radicado, tipos, areas, entidades, guardando, erro
       fechaDocumento,
       comentarios: comentarios.trim() || null,
     }
+    if (puedeArchivar && carpetaId !== (carpetaActual ?? '')) datos.carpetaId = carpetaId || null
     if (esEdicion) {
       // HU-021: el código y el origen no se editan; la clase solo con su permiso. La
       // versión viaja para que dos ediciones a la vez no se pisen.
@@ -427,6 +438,24 @@ function FormularioRadicado({ radicado, tipos, areas, entidades, guardando, erro
           </div>
         ) : null}
 
+        {puedeArchivar ? (
+          <div className="field">
+            <label htmlFor="radicado-carpeta">Carpeta del expediente</label>
+            <select id="radicado-carpeta" value={carpetaId}
+              onChange={(e) => setCarpetaId(e.target.value)}
+              disabled={expediente.cargando || Boolean(expediente.error)}>
+              <option value="">Sin archivar</option>
+              {carpetaActual && !destinos.some(({ id }) => id === carpetaActual) ? (
+                <option value={carpetaActual}>{carpetas.get(carpetaActual)?.ruta ?? 'Carpeta actual'}</option>
+              ) : null}
+              {destinos.map(({ id, ruta }) => <option key={id} value={id}>{ruta}</option>)}
+            </select>
+            <span className="hint">{expediente.cargando ? 'Consultando carpetas…'
+              : expediente.error || (destinos.length ? 'Opcional. El radicado aparecerá en la carpeta elegida.'
+                : 'La sesión no tiene una carpeta disponible para archivar.')}</span>
+          </div>
+        ) : null}
+
         {error ? (
           <div className="error-message">
             {error.message}
@@ -543,6 +572,12 @@ export default function Radicacion() {
   const tipos = usePeticion(() => listarTiposDocumentales(), [])
   const areas = usePeticion(() => listarAreas(), [])
   const entidades = usePeticion(() => listarEntidades(), [])
+  const administraExpediente = puede('expediente:administrar')
+  const verExpediente = puede('expediente:ver') || administraExpediente
+  const puedeArchivar = verExpediente && (puede('expediente:cargar') || administraExpediente)
+  const consultarCarpetas = verExpediente && Boolean(detalle || (modal && puedeArchivar))
+  const expediente = usePeticion(() => consultarCarpetas ? arbolExpediente() : Promise.resolve(null), [consultarCarpetas])
+  const carpetas = useMemo(() => indexarCarpetas(expediente.datos ?? []), [expediente.datos])
 
   const lista = radicados.datos?.contenido ?? []
   const total = radicados.datos?.total ?? 0
@@ -564,6 +599,7 @@ export default function Radicacion() {
     try {
       if (modal?.modo === 'editar') {
         await editarRadicado(modal.radicado.id, datos)
+        if (datos.carpetaId !== undefined) setDetalle(modal.radicado.id)
       } else {
         const radicado = await crearRadicado(datos)
         setAviso(radicado.advertencia ?? '')
@@ -750,6 +786,7 @@ export default function Radicacion() {
           tipos={tipos.datos}
           areas={areas.datos}
           entidades={entidades.datos}
+          carpetas={carpetas}
           errorAnexos={errorAnexos}
           onCerrar={() => { setDetalle(null); setErrorAnexos('') }}
           onEditar={puedeEditar ? (radicado) => {
@@ -771,6 +808,9 @@ export default function Radicacion() {
           tipos={tipos.datos}
           areas={areas.datos}
           entidades={entidades.datos}
+          expediente={expediente}
+          carpetas={carpetas}
+          puedeArchivar={puedeArchivar}
           guardando={guardando}
           error={errorAccion}
           onCerrar={() => { setModal(null); setErrorAccion(null) }}

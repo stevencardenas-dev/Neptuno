@@ -1,5 +1,6 @@
 import { TablaPaginada } from '../components/Paginacion.jsx'
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Card, KV, Modal, Note, PageHead } from '../components/ui.jsx'
 import { usePeticion } from '../api/usePeticion.js'
 import {
@@ -16,6 +17,7 @@ import { listarAreas } from '../api/catalogos.js'
 import { listarRoles } from '../api/roles.js'
 import { useSesion } from '../sesion/SesionProvider.jsx'
 import { formatearFecha } from '../util/formato.js'
+import { indexarCarpetas } from '../util/expediente.js'
 import { IconArchivo, IconCarpeta, IconInfo, IconMas } from '../components/Icons.jsx'
 
 /**
@@ -28,19 +30,6 @@ import { IconArchivo, IconCarpeta, IconInfo, IconMas } from '../components/Icons
  */
 
 const NOMBRE_NIVEL = { VER: 'Consultar', CARGAR: 'Cargar', ADMINISTRAR: 'Administrar' }
-
-/** Aplana el árbol para poder buscar una carpeta por id sin recorrerlo en cada render. */
-function indiceDe(raices) {
-  const mapa = new Map()
-  const recorrer = (nodos) => {
-    for (const nodo of nodos) {
-      mapa.set(nodo.id, nodo)
-      recorrer(nodo.carpetas ?? [])
-    }
-  }
-  recorrer(raices)
-  return mapa
-}
 
 function Rama({ nodo, nivel, seleccionada, onSeleccionar }) {
   return (
@@ -308,16 +297,17 @@ function ModalAccesos({ carpeta, roles, areas, onCerrar, onGuardado }) {
 }
 
 export default function Expediente() {
+  const [parametros] = useSearchParams()
   const arbol = usePeticion(arbolExpediente, [])
   const areas = usePeticion(() => listarAreas({ estado: 'ACTIVO', tamano: 100 }), [])
   const roles = usePeticion(listarRoles, [])
   const { puede } = useSesion()
-  const [seleccionada, setSeleccionada] = useState('')
+  const [seleccionada, setSeleccionada] = useState(() => parametros.get('carpeta') ?? '')
   const [modal, setModal] = useState(null)
   const [aviso, setAviso] = useState(null)
 
   const raices = arbol.datos ?? []
-  const indice = useMemo(() => indiceDe(raices), [raices])
+  const indice = useMemo(() => indexarCarpetas(raices), [raices])
   const carpeta = indice.get(seleccionada) ?? raices[0] ?? null
   const administra = puede('expediente:administrar')
   const carga = puede('expediente:cargar') || administra
@@ -476,8 +466,8 @@ export default function Expediente() {
 
       <div className="mt-16">
         <Note icono={<IconInfo size={17} />}>
-          Los documentos No radicables se cargan directo en la carpeta y no reciben código de
-          radicado. Los radicados aparecen aquí cuando se archivan en la carpeta.
+          Para archivar un radicado, elige la carpeta al crearlo o editarlo en Radicación.
+          Los documentos No radicables se cargan directamente desde Expediente.
         </Note>
       </div>
 

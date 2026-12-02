@@ -9,7 +9,7 @@
 | Anexos | Un radicado activo admite PDF, PNG, JPG, DOCX y XLSX de hasta 10 MB por archivo. El archivo se guarda en el almacén y se registra su huella en la base. La eliminación exige motivo y deja constancia. |
 | Copias informativas | Quien puede consultar radicados o el expediente puede enviar copias a otras personas activas. Un radicado anulado, el propio usuario y los destinatarios duplicados se rechazan. La copia aparece en la bandeja personal del destinatario y registra su lectura. |
 | Plantillas | El administrador configura los marcadores de un DOCX y sus orígenes Interno o Externo. El Radicador puede probar valores en la vista previa y generar DOCX y PDF desde un radicado compatible. La prueba de valores se descarta al cerrar la vista previa. |
-| Expediente | Cada área tiene una carpeta raíz. Los permisos de acceso se heredan hacia sus subcarpetas. La carpeta puede contener radicados y documentos No radicables. |
+| Expediente | Cada área tiene una carpeta raíz. Los permisos de acceso se heredan hacia sus subcarpetas. Al crear o editar un radicado puedes elegir una carpeta en la que tengas permiso de carga. Los documentos No radicables se cargan directamente en Expediente. |
 | Flujos | Un flujo publicado define qué tipos documentales acepta, quién atiende cada paso y qué transiciones están disponibles. La persona responsable toma la tarea y ejecuta una acción permitida. |
 | Auditoría y Operación | La bitácora guarda los eventos en una cadena verificable. Las capturas de rendimiento reflejan mediciones reales. Una restauración requiere solicitud y confirmación por dos personas distintas. |
 
@@ -18,7 +18,7 @@
 1. Como **Radicador**, entra a **Panel → Radicar un documento**, selecciona **Interno** y un tipo compatible, completa los datos y adjunta un archivo. Tras guardar, en el detalle aparece el código y el anexo se puede descargar.
 2. En el mismo detalle, abre **Enviar copia**, selecciona otro usuario activo y envíala. Con la cuenta destinataria, abre **Copias recibidas** y marca el registro como leído.
 3. En **Plantillas**, abre **Vista previa** del **Informe de visita de dos páginas**, escribe un valor para `{{asunto}}`, avanza con **Siguiente** y pliega la vista. Para producir archivos definitivos, usa **Generar desde plantilla** en un radicado.
-4. En **Expediente**, abre **Demo · Visitas técnicas** y pasa a la segunda página de documentos. Como administrador, abre **Operación → Rendimiento** para consultar las mediciones guardadas.
+4. En el detalle del radicado, usa **Editar metadatos**, elige **Demo · Visitas técnicas** en **Carpeta del expediente** y guarda. Abre el vínculo de Expediente en el detalle para ver el documento en **Radicados archivados**. Como administrador, abre **Operación → Rendimiento** para consultar las mediciones guardadas.
 5. Para ensayar el trámite, usa un tipo documental con un flujo publicado y envía el radicado al flujo. Entra con la cuenta responsable, abre **Bandeja**, toma la tarea y ejecuta una transición permitida. Como auditor, revisa **Bitácora** por código de radicado.
 
 Con los servicios de un entorno de prueba ya activos, ejecuta el siguiente comando desde la raíz del proyecto. Si omites el archivo, el script pide las credenciales de Administrador y Radicador sin mostrar las claves.
