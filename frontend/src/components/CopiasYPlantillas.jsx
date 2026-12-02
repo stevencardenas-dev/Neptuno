@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Modal } from './ui.jsx'
 import { FILAS_POR_PAGINA, Paginacion } from './Paginacion.jsx'
 import { usePeticion } from '../api/usePeticion.js'
@@ -10,7 +10,7 @@ import {
   obtenerPlantilla,
 } from '../api/documentos.js'
 import { listarDestinatarios } from '../api/usuarios.js'
-import { formatearFecha } from '../util/formato.js'
+import { formatearDia, formatearFecha } from '../util/formato.js'
 import { IconAdjuntar, IconInfo } from './Icons.jsx'
 
 /**
@@ -21,6 +21,17 @@ import { IconAdjuntar, IconInfo } from './Icons.jsx'
  * La plantilla se renderiza en el servidor con los metadatos del radicado y produce DOCX y
  * PDF, que quedan anexos al documento.
  */
+
+/**
+ * Valor del radicado que precarga una variable: el mismo metadato que usaría el servicio
+ * si el campo llegara vacío. Así el asunto, el código y el remitente ya vienen escritos.
+ */
+function valorDelRadicado(radicado, campo) {
+  const valor = radicado?.[campo]
+  if (valor === undefined || valor === null || String(valor).trim() === '') return ''
+  if (campo === 'fechaDocumento' || campo === 'radicadoEn') return formatearDia(valor)
+  return String(valor)
+}
 
 function ModalCopia({ radicado, onCerrar, onEnviada }) {
   const [texto, setTexto] = useState('')
@@ -121,7 +132,7 @@ function ModalCopia({ radicado, onCerrar, onEnviada }) {
   )
 }
 
-function ModalGenerar({ radicado, plantillas, onCerrar, onGenerado }) {
+function ModalGenerar({ radicado, plantillas, cargandoPlantillas, errorPlantillas, onCerrar, onGenerado }) {
   const [plantillaId, setPlantillaId] = useState('')
   const [valores, setValores] = useState({})
   const [error, setError] = useState(null)
@@ -132,11 +143,29 @@ function ModalGenerar({ radicado, plantillas, onCerrar, onGenerado }) {
     () => plantillas.filter((plantilla) => plantilla.estado === 'ACTIVA' && (plantilla.origenes ?? []).includes(radicado.origen)),
     [plantillas, radicado.origen],
   )
+  // Las que existen pero no se pueden usar se listan en el selector con el motivo: si no
+  // aparecieran, parecería que la plantilla no se cargó en el sistema.
+  const noDisponibles = useMemo(
+    () => plantillas.filter((plantilla) => !disponibles.includes(plantilla)),
+    [plantillas, disponibles],
+  )
   const detalle = usePeticion(
     () => (plantillaId ? obtenerPlantilla(plantillaId) : Promise.resolve(null)),
     [plantillaId],
   )
   const variables = detalle.datos?.variables ?? []
+
+  // Cada variable llega escrita con el metadato del radicado: nadie tiene que volver a
+  // teclear el asunto, el código ni el remitente.
+  useEffect(() => {
+    const lista = detalle.datos?.variables ?? []
+    if (!lista.length) return
+    const precargados = {}
+    for (const variable of lista) {
+      precargados[variable.etiqueta] = valorDelRadicado(radicado, variable.campoOrigen)
+    }
+    setValores(precargados)
+  }, [detalle.datos, radicado])
 
   async function generar(evento) {
     evento.preventDefault()
@@ -181,15 +210,32 @@ function ModalGenerar({ radicado, plantillas, onCerrar, onGenerado }) {
           <div className="field">
             <label htmlFor="generar-plantilla">Plantilla <span className="req">*</span></label>
             <select id="generar-plantilla" value={plantillaId} onChange={(e) => { setPlantillaId(e.target.value); setValores({}) }}>
-              <option value="">Elige una plantilla</option>
+              <option value="">{cargandoPlantillas ? 'Cargando plantillas…' : 'Elige una plantilla'}</option>
               {disponibles.map((plantilla) => (
                 <option key={plantilla.id} value={plantilla.id}>{plantilla.nombre}</option>
               ))}
+              {noDisponibles.map((plantilla) => (
+                <option key={plantilla.id} value={plantilla.id} disabled>
+                  {plantilla.nombre} · {plantilla.estado !== 'ACTIVA'
+                    ? 'inactiva'
+                    : `solo para origen ${(plantilla.origenes ?? []).join(' y ') || 'sin origen'}`}
+                </option>
+              ))}
             </select>
-            {!disponibles.length ? (
+            {errorPlantillas ? (
+              <span className="hint">No se pudieron cargar las plantillas: {errorPlantillas}</span>
+            ) : null}
+            {cargandoPlantillas ? <span className="hint">Cargando plantillas…</span> : null}
+            {!cargandoPlantillas && !errorPlantillas && !plantillas.length ? (
               <span className="hint">
-                No hay plantillas activas vinculadas al origen {radicado.origen}. Un administrador
-                puede vincularlas desde Plantillas.
+                Todavía no hay plantillas cargadas. Un administrador puede subirlas desde Plantillas.
+              </span>
+            ) : null}
+            {!cargandoPlantillas && plantillas.length && !disponibles.length ? (
+              <span className="hint">
+                Hay {plantillas.length} {plantillas.length === 1 ? 'plantilla' : 'plantillas'}, pero ninguna
+                activa sirve para el origen {radicado.origen}. Las que existen aparecen desactivadas aquí
+                con el motivo; un administrador puede activarlas o vincular el origen desde Plantillas.
               </span>
             ) : null}
           </div>
@@ -197,23 +243,31 @@ function ModalGenerar({ radicado, plantillas, onCerrar, onGenerado }) {
           {variables.length ? (
             <div className="stack">
               <span className="hint">
-                Los campos vacíos se completan con los metadatos del radicado; escribe solo lo
-                que quieras reemplazar.
+                Cada campo viene ya escrito con el metadato del radicado; cambia solo lo que
+                quieras reemplazar.
               </span>
-              {variables.map((variable) => (
-                <div className="field" key={variable.etiqueta}>
-                  <label htmlFor={`variable-${variable.etiqueta}`}>
-                    {`{{${variable.etiqueta}}}`}{variable.obligatoria ? <span className="req"> *</span> : null}
-                  </label>
-                  <input
-                    id={`variable-${variable.etiqueta}`}
-                    type="text"
-                    value={valores[variable.etiqueta] ?? ''}
-                    onChange={(e) => setValores((actuales) => ({ ...actuales, [variable.etiqueta]: e.target.value }))}
-                    placeholder={`Metadato: ${variable.campoOrigen}`}
-                  />
-                </div>
-              ))}
+              {variables.map((variable) => {
+                const precargado = valorDelRadicado(radicado, variable.campoOrigen)
+                return (
+                  <div className="field" key={variable.etiqueta}>
+                    <label htmlFor={`variable-${variable.etiqueta}`}>
+                      {`{{${variable.etiqueta}}}`}{variable.obligatoria ? <span className="req"> *</span> : null}
+                    </label>
+                    <input
+                      id={`variable-${variable.etiqueta}`}
+                      type="text"
+                      value={valores[variable.etiqueta] ?? ''}
+                      onChange={(e) => setValores((actuales) => ({ ...actuales, [variable.etiqueta]: e.target.value }))}
+                      placeholder={`Metadato: ${variable.campoOrigen}`}
+                    />
+                    <span className="hint">
+                      {precargado
+                        ? `Precargado del radicado (${variable.campoOrigen}).`
+                        : `El radicado no tiene ${variable.campoOrigen}: escríbelo aquí.`}
+                    </span>
+                  </div>
+                )
+              })}
             </div>
           ) : null}
 
@@ -303,6 +357,8 @@ export function CopiasYPlantillas({ radicado, puedeCopiar, puedeUsarPlantillas }
         <ModalGenerar
           radicado={radicado}
           plantillas={plantillas.datos ?? []}
+          cargandoPlantillas={plantillas.cargando}
+          errorPlantillas={plantillas.error}
           onCerrar={() => setModal(null)}
           onGenerado={() => setAviso('El documento generado quedó anexo al radicado.')}
         />

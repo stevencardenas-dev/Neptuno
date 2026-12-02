@@ -1270,6 +1270,7 @@ textarea:-webkit-autofill:focus {
 /* Los pasos son cajas planas: el color distingue el inicial y el final, y el borde
    grueso indica cuál está seleccionado. Nada de sombras ni degradados. */
 .lienzo-paso { cursor: grab; }
+.lienzo-paso:active { cursor: grabbing; }
 .lienzo-paso rect { fill: var(--papel); stroke: var(--borde-2); stroke-width: 1; }
 .lienzo-paso.tipo-inicial rect { stroke: var(--azul); }
 .lienzo-paso.tipo-final rect { fill: var(--azul-tenue); stroke: var(--azul-borde); }

@@ -1,5 +1,5 @@
 import { TablaPaginada } from '../components/Paginacion.jsx'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Card, KV, Modal, Note, PageHead } from '../components/ui.jsx'
 import { usePeticion } from '../api/usePeticion.js'
@@ -123,12 +123,13 @@ function borde(paso, hacia) {
 
 /** Convierte la posición del puntero a coordenadas del lienzo. */
 function puntoEnLienzo(svg, evento) {
-  const caja = svg.getBoundingClientRect()
+  const caja = svg?.getBoundingClientRect?.() ?? { left: 0, top: 0 }
   return { x: evento.clientX - caja.left, y: evento.clientY - caja.top }
 }
 
 /** HU-052: el flujo dibujado, con sus pasos arrastrables y sus transiciones. */
 function Lienzo({ grafo, seleccion, editable, onSeleccionar, onMover }) {
+  const dibujo = useRef(null)
   const [arrastre, setArrastre] = useState(null)
   const [suelto, setSuelto] = useState(null)
 
@@ -141,16 +142,20 @@ function Lienzo({ grafo, seleccion, editable, onSeleccionar, onMover }) {
 
   function bajar(evento, paso) {
     onSeleccionar(paso.id)
-    if (!editable) return
-    evento.currentTarget.setPointerCapture?.(evento.pointerId)
-    const punto = puntoEnLienzo(evento.currentTarget.ownerSVGElement, evento)
+    // Solo con el botón principal; el derecho y el central no arrastran pasos.
+    if (!editable || evento.button > 0) return
+    // El puntero se captura en el propio SVG y no en el paso: así los movimientos y el
+    // suelte llegan siempre al lienzo, aunque el cursor salga de la caja mientras se
+    // arrastra. Antes se soltaba al salir del lienzo y el paso volvía a su sitio.
+    dibujo.current?.setPointerCapture?.(evento.pointerId)
+    const punto = puntoEnLienzo(dibujo.current, evento)
     setArrastre({ id: paso.id, dx: punto.x - paso.posicionX, dy: punto.y - paso.posicionY })
     setSuelto({ id: paso.id, x: paso.posicionX, y: paso.posicionY })
   }
 
   function mover(evento) {
     if (!arrastre) return
-    const punto = puntoEnLienzo(evento.currentTarget, evento)
+    const punto = puntoEnLienzo(dibujo.current, evento)
     setSuelto({
       id: arrastre.id,
       x: Math.max(0, Math.round((punto.x - arrastre.dx) / 10) * 10),
@@ -158,25 +163,28 @@ function Lienzo({ grafo, seleccion, editable, onSeleccionar, onMover }) {
     })
   }
 
-  function soltar() {
-    if (!arrastre || !suelto) return
+  function soltar(evento) {
+    if (!arrastre) return
+    dibujo.current?.releasePointerCapture?.(evento?.pointerId)
     const antes = grafo.pasos.find((paso) => paso.id === arrastre.id)
+    const destino = suelto
     setArrastre(null)
     setSuelto(null)
-    if (antes && (antes.posicionX !== suelto.x || antes.posicionY !== suelto.y)) {
-      onMover(arrastre.id, suelto.x, suelto.y)
+    if (antes && destino && (antes.posicionX !== destino.x || antes.posicionY !== destino.y)) {
+      onMover(arrastre.id, destino.x, destino.y)
     }
   }
 
   return (
     <div className="lienzo" role="group" aria-label={`Lienzo del flujo ${grafo.flujo}`}>
       <svg
+        ref={dibujo}
         width={ancho}
         height={alto}
         viewBox={`0 0 ${ancho} ${alto}`}
         onPointerMove={mover}
         onPointerUp={soltar}
-        onPointerLeave={soltar}
+        onPointerCancel={soltar}
         onClick={(evento) => { if (evento.target === evento.currentTarget) onSeleccionar(null) }}
         style={{ touchAction: 'none' }}
       >
@@ -333,11 +341,30 @@ function FormularioPaso({ grafo, paso, catalogos, guardando, error, onGuardar, o
   const [transicionDestino, setTransicionDestino] = useState('')
   const [transicionEtiqueta, setTransicionEtiqueta] = useState('')
 
+  // Lo último que confirmó el servicio para este paso. Cuando cualquier otra acción del
+  // panel refresca el flujo (cambiar el tipo, asignar un responsable, mover el paso…)
+  // solo se reemplaza lo que cambió en el servicio: lo que la persona escribió y aún no
+  // ha guardado no se pisa, para no tener que volver a escribirlo.
+  const guardado = useRef({
+    nombre: paso.nombre,
+    descripcion: paso.descripcion ?? '',
+    slaMinutos: paso.slaMinutos ?? '',
+    requiereFirma: Boolean(paso.requiereFirma),
+  })
+
   useEffect(() => {
-    setNombre(paso.nombre)
-    setDescripcion(paso.descripcion ?? '')
-    setSlaMinutos(paso.slaMinutos ?? '')
-    setRequiereFirma(Boolean(paso.requiereFirma))
+    const servidor = {
+      nombre: paso.nombre,
+      descripcion: paso.descripcion ?? '',
+      slaMinutos: paso.slaMinutos ?? '',
+      requiereFirma: Boolean(paso.requiereFirma),
+    }
+    const anterior = guardado.current
+    if (servidor.nombre !== anterior.nombre) setNombre(servidor.nombre)
+    if (servidor.descripcion !== anterior.descripcion) setDescripcion(servidor.descripcion)
+    if (servidor.slaMinutos !== anterior.slaMinutos) setSlaMinutos(servidor.slaMinutos)
+    if (servidor.requiereFirma !== anterior.requiereFirma) setRequiereFirma(servidor.requiereFirma)
+    guardado.current = servidor
   }, [paso.id, paso.nombre, paso.descripcion, paso.slaMinutos, paso.requiereFirma])
 
   const salidas = grafo.transiciones.filter((transicion) => transicion.estadoOrigenId === paso.id)
@@ -477,9 +504,11 @@ function FormularioPaso({ grafo, paso, catalogos, guardando, error, onGuardar, o
         {editandoTransicion ? (
           <form
             className="stack"
-            onSubmit={(evento) => {
+            onSubmit={async (evento) => {
               evento.preventDefault()
-              onGuardar('editarTransicion', {
+              // El formulario solo se cierra si el servicio confirmó el cambio: si falla,
+              // lo que se escribió sigue ahí para corregirlo sin volver a teclearlo.
+              const guardada = await onGuardar('editarTransicion', {
                 transicionId: editandoTransicion,
                 cambios: {
                   estadoDestinoId: transicionDestino,
@@ -487,7 +516,7 @@ function FormularioPaso({ grafo, paso, catalogos, guardando, error, onGuardar, o
                   etiqueta: transicionEtiqueta.trim() || null,
                 },
               })
-              setEditandoTransicion(null)
+              if (guardada) setEditandoTransicion(null)
             }}
           >
             <h5 className="panel-sub">Corregir salida (HU-057)</h5>
