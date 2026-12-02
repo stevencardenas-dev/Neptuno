@@ -4,8 +4,8 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { useSesion } from '../sesion/SesionProvider.jsx'
 import { Foto } from './ui.jsx'
 import {
-  IconArchivo, IconBandeja, IconBuscar, IconCarpeta, IconConfig, IconDocumentos, IconEscudo, IconFlujo,
-  IconLuna, IconPerfil, IconResumen, IconRetraer, IconRoles, IconSalir, IconSol, IconTridente, IconUsuarios,
+  IconBandeja, IconBuscar, IconCarpeta, IconConfig, IconEscudo, IconFlujo, IconLuna, IconPerfil,
+  IconPlantilla, IconRadicado, IconResumen, IconRetraer, IconRoles, IconSalir, IconSobre, IconSol, IconTridente, IconUsuarios,
 } from './Icons.jsx'
 
 // Cada vista con `permiso` solo se ofrece si la sesión trae ese permiso (HU-013).
@@ -19,10 +19,10 @@ const grupos = [
   {
     titulo: 'Radicación',
     enlaces: [
-      { to: '/app/radicacion', label: 'Radicados', Icono: IconDocumentos, permiso: 'radicados:consultar' },
+      { to: '/app/radicacion', label: 'Radicados', Icono: IconRadicado, permiso: 'radicados:consultar' },
       { to: '/app/expediente', label: 'Expediente', Icono: IconCarpeta, permisos: ['expediente:ver', 'expediente:administrar'] },
-      { to: '/app/plantillas', label: 'Plantillas', Icono: IconDocumentos, permisos: ['plantillas:usar', 'plantillas:administrar'] },
-      { to: '/app/copias', label: 'Copias recibidas', Icono: IconArchivo },
+      { to: '/app/plantillas', label: 'Plantillas', Icono: IconPlantilla, permisos: ['plantillas:usar', 'plantillas:administrar'] },
+      { to: '/app/copias', label: 'Copias recibidas', Icono: IconSobre },
     ],
   },
   {

@@ -6,7 +6,7 @@ import { useSesion } from '../../sesion/SesionProvider.jsx'
 import { useAtajosDeRuta } from '../../util/atajos.js'
 import { formatearFecha } from '../../util/formato.js'
 import {
-  IconBandeja, IconCarpeta, IconDocumentos, IconEscudo, IconFlecha, IconArchivo, IconPerfil,
+  IconBandeja, IconCarpeta, IconEscudo, IconFlecha, IconPerfil, IconPlantilla, IconRadicado, IconSobre,
 } from '../../components/Icons.jsx'
 import { AccionConTecla, fechaDeHoy, permitidas } from './comun.jsx'
 
@@ -66,11 +66,11 @@ export default function PanelOperativo() {
   const sinLeer = (copias.datos ?? []).length
 
   const acciones = permitidas([
-    { tecla: 'R', label: 'Radicar un documento', sub: 'Registrar entrada o salida', to: '/app/radicacion?nuevo=1', permiso: 'radicados:crear', Icono: IconDocumentos },
+    { tecla: 'R', label: 'Radicar un documento', sub: 'Registrar entrada o salida', to: '/app/radicacion?nuevo=1', permiso: 'radicados:crear', Icono: IconRadicado },
     { tecla: 'B', label: 'Abrir mi bandeja', sub: tareas.length ? `${tareas.length} por atender` : 'Tareas de flujo', to: '/app/bandeja', permiso: 'flujo:aprobar', Icono: IconBandeja },
-    { tecla: 'C', label: 'Copias recibidas', sub: copias.error ? 'Consulta no disponible' : copias.cargando ? 'Consultando…' : sinLeer ? `${sinLeer} sin leer` : 'Al día', to: '/app/copias', Icono: IconArchivo },
+    { tecla: 'C', label: 'Copias recibidas', sub: copias.error ? 'Consulta no disponible' : copias.cargando ? 'Consultando…' : sinLeer ? `${sinLeer} sin leer` : 'Al día', to: '/app/copias', Icono: IconSobre },
     { tecla: 'E', label: 'Expediente', sub: 'Carpetas y documentos', to: '/app/expediente', permisos: ['expediente:ver', 'expediente:administrar'], Icono: IconCarpeta },
-    { tecla: 'P', label: 'Plantillas', sub: 'Generar desde un modelo', to: '/app/plantillas', permisos: ['plantillas:usar', 'plantillas:administrar'], Icono: IconDocumentos },
+    { tecla: 'P', label: 'Plantillas', sub: 'Generar desde un modelo', to: '/app/plantillas', permisos: ['plantillas:usar', 'plantillas:administrar'], Icono: IconPlantilla },
     { tecla: 'G', label: 'Bitácora', sub: 'Historial de hechos', to: '/app/bitacora', permiso: 'bitacora:consultar', Icono: IconEscudo },
     { tecla: 'M', label: 'Mi perfil', sub: 'Nombre, foto y contraseña', to: '/app/perfil', Icono: IconPerfil },
   ], puede)

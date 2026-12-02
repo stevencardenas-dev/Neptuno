@@ -25,8 +25,24 @@ function Svg({ size = 18, children, ...rest }) {
 export const IconResumen = (p) => (
   <Svg {...p}><rect x="3" y="3" width="7.5" height="7.5" rx="2.2" /><rect x="13.5" y="3" width="7.5" height="7.5" rx="2.2" /><rect x="3" y="13.5" width="7.5" height="7.5" rx="2.2" /><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2.2" /></Svg>
 )
-export const IconDocumentos = (p) => (
-  <Svg {...p}><path d="M14 3H7.5A2.5 2.5 0 0 0 5 5.5v13A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V8z" /><path d="M14 3v5h5" /><path d="M9 13h6M9 17h4" /></Svg>
+export const IconRadicado = (p) => (
+  <Svg {...p}>
+    <path d="M9.5 13V6a2.5 2.5 0 0 1 5 0v7" />
+    <path d="M7 13h10a3 3 0 0 1 3 3v2H4v-2a3 3 0 0 1 3-3Z" />
+    <path d="M6 21h12" />
+  </Svg>
+)
+export const IconPlantilla = (p) => (
+  <Svg {...p}>
+    <rect x="4" y="3.5" width="16" height="17" rx="2" />
+    <path d="M4 9h16m-10 0v11.5M13 13h4m-4 4h4" />
+  </Svg>
+)
+export const IconSobre = (p) => (
+  <Svg {...p}>
+    <rect x="2.5" y="5.5" width="19" height="13" rx="2" />
+    <path d="m3.5 7 8.5 6 8.5-6" />
+  </Svg>
 )
 // Flujo de trabajo: un paso de entrada que se abre en dos caminos.
 export const IconFlujo = (p) => (
