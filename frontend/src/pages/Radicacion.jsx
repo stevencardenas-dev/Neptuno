@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Filtros from '../components/Filtros.jsx'
+import CampoPlazo, { leerPlazo } from '../components/CampoPlazo.jsx'
 import { useAbrirNuevo } from '../util/atajos.js'
 import { Card, KV, Modal, Note, PageHead } from '../components/ui.jsx'
 import { usePeticion } from '../api/usePeticion.js'
@@ -13,13 +14,40 @@ import { useSesion } from '../sesion/SesionProvider.jsx'
 import { indexarCarpetas } from '../util/expediente.js'
 import {
   CLASES, ESTADOS_RADICADO, ORIGENES_RADICABLES, etiquetaClase, etiquetaEstadoRadicado,
-  etiquetaOrigen, formatearDia, formatearFecha, hoyLocal, soloDia,
+  etiquetaOrigen, formatearDia, formatearFecha, formatearPlazo, hoyLocal, soloDia,
 } from '../util/formato.js'
 import {
-  IconEditar, IconEscudo, IconFiltro, IconFlujo, IconInfo, IconMas, IconOjo,
+  IconArchivo, IconBandeja, IconEditar, IconEscudo, IconFiltro, IconFlujo, IconGlobo,
+  IconInfo, IconMas, IconOjo, IconPlantilla, IconRadicado,
 } from '../components/Icons.jsx'
 
 const TAMANIO = 10
+
+const ASPECTO_OPCION = {
+  INTERNO: { tono: 'azul', Icono: IconRadicado },
+  EXTERNO: { tono: 'verde', Icono: IconGlobo },
+  RECIBIDO: { tono: 'ambar', Icono: IconBandeja },
+  ORIGINAL: { tono: 'azul', Icono: IconArchivo },
+  COPIA: { tono: 'ambar', Icono: IconPlantilla },
+}
+
+function OpcionesRadicado({ nombre, opciones, valor, onChange }) {
+  return (
+    <div className="radicacion-opciones" role="radiogroup" aria-labelledby={nombre}>
+      {opciones.map((opcion) => {
+        const { tono, Icono } = ASPECTO_OPCION[opcion.valor]
+        return (
+          <label key={opcion.valor} className="radicacion-opcion" data-tono={tono}>
+            <span className="radicacion-opcion-icono"><Icono size={19} /></span>
+            <span>{opcion.etiqueta}</span>
+            <input type="radio" name={nombre} value={opcion.valor}
+              checked={valor === opcion.valor} onChange={() => onChange(opcion.valor)} />
+          </label>
+        )
+      })}
+    </div>
+  )
+}
 
 /** Color del distintivo y del punto según el estado del radicado. */
 const TONO_ESTADO = {
@@ -70,6 +98,13 @@ function TramiteRadicado({ radicadoId, estado, onEnviar }) {
             {tramite.estado === 'EN_CURSO' ? 'En curso' : tramite.estado === 'FINALIZADO' ? 'Finalizado' : 'Cancelado'}
             {' · '}iniciado el {formatearFecha(tramite.iniciadoEn)}
           </span>
+          {tramite.venceEn ? (
+            <p className="small">
+              {tramite.plazoDesde ? (
+                <><strong>Plazo</strong> {formatearPlazo(tramite.plazoDesde)} a {formatearPlazo(tramite.venceEn)}</>
+              ) : <><strong>Vencimiento</strong> {formatearPlazo(tramite.venceEn)}</>}
+            </p>
+          ) : null}
         </div>
       ) : (!consulta.cargando ? (
         <p className="muted small">Este radicado todavía no está en un flujo de trabajo.</p>
@@ -246,6 +281,8 @@ function FormularioRadicado({ radicado, tipos, areas, entidades, expediente, car
 
   function enviar(e) {
     e.preventDefault()
+    const plazo = leerPlazo(e.currentTarget)
+    if (plazo === null) return
     const datos = {
       tipoDocumentalId,
       subtipoDocumentalId: subtipoDocumentalId || null,
@@ -267,8 +304,8 @@ function FormularioRadicado({ radicado, tipos, areas, entidades, expediente, car
     } else {
       datos.guardarEnExpediente = guardarEnExpediente
       datos.origen = origen
-      datos.clase = clase
       if (flujoId) datos.flujoId = flujoId
+      if (plazo) datos.plazo = plazo
     }
     const archivos = esEdicion ? [] : Array.from(e.currentTarget.elements.anexos?.files ?? [])
     onGuardar(datos, archivos)
@@ -296,44 +333,20 @@ function FormularioRadicado({ radicado, tipos, areas, entidades, expediente, car
           {esEdicion ? (
             <p className="muted small">{etiquetaOrigen(radicado.origen)}</p>
           ) : (
-            <div className="opciones" role="radiogroup" aria-labelledby="radicado-origen">
-              {origenes.map((o) => (
-                <label key={o.valor} className="switch">
-                  <input
-                    type="radio"
-                    name="radicado-origen"
-                    value={o.valor}
-                    checked={origen === o.valor}
-                    onChange={() => cambiarOrigen(o.valor)}
-                  />
-                  <span>{o.etiqueta}</span>
-                </label>
-              ))}
-            </div>
+            <OpcionesRadicado nombre="radicado-origen" opciones={origenes} valor={origen} onChange={cambiarOrigen} />
           )}
         </div>
 
-        <div className="field">
-          <label id="radicado-clase">Clase del documento</label>
-          {puedeClase ? (
-            <div className="opciones" role="radiogroup" aria-labelledby="radicado-clase">
-              {CLASES.map((c) => (
-                <label key={c.valor} className="switch">
-                  <input
-                    type="radio"
-                    name="radicado-clase"
-                    value={c.valor}
-                    checked={clase === c.valor}
-                    onChange={() => setClase(c.valor)}
-                  />
-                  <span>{c.etiqueta}</span>
-                </label>
-              ))}
-            </div>
-          ) : (
-            <p className="muted small">Original</p>
-          )}
-        </div>
+        {esEdicion ? (
+          <div className="field">
+            <label id="radicado-clase">Clase del documento</label>
+            {puedeClase ? (
+              <OpcionesRadicado nombre="radicado-clase" opciones={CLASES} valor={clase} onChange={setClase} />
+            ) : (
+              <p className="muted small">{etiquetaClase(radicado.clase)}</p>
+            )}
+          </div>
+        ) : null}
 
         <div className="field-row">
           <div className="field">
@@ -410,6 +423,8 @@ function FormularioRadicado({ radicado, tipos, areas, entidades, expediente, car
             </span>
           </div>
         ) : null}
+
+        {!esEdicion && flujoElegido ? <CampoPlazo /> : null}
 
         <div className="field">
           <label htmlFor="radicado-asunto">Asunto <span className="req">*</span></label>
@@ -541,17 +556,6 @@ function FormularioRadicado({ radicado, tipos, areas, entidades, expediente, car
  */
 function ModalEnviarFlujo({ radicado, carpetas, onCerrar, onEnviar }) {
   const [flujoId, setFlujoId] = useState('')
-  const [subtipoDocumentalId, setSubtipoDocumentalId] = useState(radicado?.subtipoDocumentalId ?? '')
-  const [metadatos, setMetadatos] = useState(radicado?.metadatos ?? {})
-  const subtipos = usePeticion(() => tipoDocumentalId ? listarSubtipos(tipoDocumentalId) : Promise.resolve([]), [tipoDocumentalId])
-  const camposSubtipo = subtipos.datos?.find((subtipo) => subtipo.id === subtipoDocumentalId)?.campos ?? []
-
-  function cambiarTipo(valor) {
-    setTipoDocumentalId(valor)
-    setSubtipoDocumentalId('')
-    setMetadatos({})
-    setFlujoId('')
-  }
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState(null)
   const flujos = usePeticion(() => flujosDisponibles(radicado.tipoDocumentalId), [radicado.tipoDocumentalId])
@@ -562,10 +566,12 @@ function ModalEnviarFlujo({ radicado, carpetas, onCerrar, onEnviar }) {
   async function enviar(evento) {
     evento.preventDefault()
     if (!flujoElegido) return
+    const plazo = leerPlazo(evento.currentTarget)
+    if (plazo === null) return
     setEnviando(true)
     setError(null)
     try {
-      await onEnviar(flujoId)
+      await onEnviar(flujoId, plazo)
       onCerrar()
     } catch (fallo) {
       setError(fallo)
@@ -611,6 +617,8 @@ function ModalEnviarFlujo({ radicado, carpetas, onCerrar, onEnviar }) {
             </span>
           )}
         </div>
+
+        {flujoElegido ? <CampoPlazo /> : null}
 
         {error ? (
           <div className="error-message">
@@ -704,8 +712,8 @@ export default function Radicacion() {
   }
 
   /** HU-062: enviar un radicado existente al paso inicial del flujo elegido. */
-  async function enviarAFlujo(radicadoId, flujoId) {
-    await iniciarTramite({ radicadoId, flujoId })
+  async function enviarAFlujo(radicadoId, flujoId, plazo) {
+    await iniciarTramite({ radicadoId, flujoId, plazo })
     expediente.recargar()
     radicados.recargar()
     setDetalle(radicadoId)
@@ -906,7 +914,7 @@ export default function Radicacion() {
           radicado={enviandoAFlujo}
           carpetas={carpetas}
           onCerrar={() => setEnviandoAFlujo(null)}
-          onEnviar={(flujoId) => enviarAFlujo(enviandoAFlujo.id, flujoId)}
+          onEnviar={(flujoId, plazo) => enviarAFlujo(enviandoAFlujo.id, flujoId, plazo)}
         />
       ) : null}
     </>

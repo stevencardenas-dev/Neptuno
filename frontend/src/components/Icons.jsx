@@ -76,6 +76,12 @@ export const IconReactivar = (p) => (
 export const IconEditar = (p) => (
   <Svg {...p}><path d="M4 20h4l10-10a2.4 2.4 0 0 0-3.4-3.4L4 16.5z" /><path d="M13.5 7.5l3 3" /></Svg>
 )
+export const IconEditarDocumento = (p) => (
+  <Svg {...p}>
+    <path d="M10 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l4 4v3M13 3v4h4" />
+    <path d="M11 17.5 18 10.5l3 3-7 7-4 1zM16.5 12l3 3" />
+  </Svg>
+)
 export const IconCheck = (p) => (<Svg {...p}><path d="M5 12.5l4.5 4.5L19 6.5" /></Svg>)
 export const IconCerrar = (p) => (<Svg {...p}><path d="M6 6l12 12M18 6L6 18" /></Svg>)
 export const IconFiltro = (p) => (<Svg {...p}><path d="M3 5h18l-7 8v5l-4 2v-7z" /></Svg>)

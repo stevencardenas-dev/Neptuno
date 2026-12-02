@@ -630,6 +630,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .card-head p { color: var(--texto-3); font-size: 0.78rem; margin-top: 2px; }
 .card-body { padding: 18px; }
 .card-body.tight { padding: 12px 16px; }
+.grupo-card .card-head > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.grupo-card .card-head > .row { flex-shrink: 0; }
 
 /* Métrica: la cifra manda y la etiqueta la explica. Antes había un bloque de
    color de 32 px arriba —el tic más reconocible de plantilla— que empujaba la
@@ -853,6 +855,16 @@ textarea:-webkit-autofill:focus {
   -webkit-box-shadow: 0 0 0 1000px var(--papel) inset, 0 0 0 3px var(--anillo);
 }
 .field-row { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.campo-plazo {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  background: var(--papel-2);
+  border: 1px solid var(--borde);
+  border-radius: var(--r);
+}
+.campo-plazo .field-row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); }
+.campo-plazo input[type="datetime-local"] { width: 100%; min-width: 0; }
 
 /* Opciones cortas (casillas, orígenes) en columnas de ancho igual. En flex cada
    etiqueta ocupaba lo que medía su texto y las columnas no alineaban. */
@@ -871,6 +883,53 @@ textarea:-webkit-autofill:focus {
   font-size: 0.85rem;
 }
 .switch input { width: 17px; height: 17px; accent-color: var(--azul); }
+
+.radicacion-opciones {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 8px;
+}
+.radicacion-opcion {
+  --acento: var(--azul);
+  --fondo-opcion: var(--azul-tenue);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid var(--borde-2);
+  border-radius: var(--r);
+  background: var(--papel-2);
+  color: var(--texto);
+  font-size: .85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.radicacion-opcion[data-tono="verde"] {
+  --acento: var(--exito);
+  --fondo-opcion: var(--exito-tenue);
+}
+.radicacion-opcion[data-tono="ambar"] {
+  --acento: var(--aviso);
+  --fondo-opcion: var(--aviso-tenue);
+}
+.radicacion-opcion-icono {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-sm);
+  background: var(--fondo-opcion);
+  color: var(--acento);
+}
+.radicacion-opcion:hover { border-color: var(--acento); }
+.radicacion-opcion:has(:checked) {
+  background: var(--fondo-opcion);
+  border-color: var(--acento);
+}
+.radicacion-opcion:has(:checked) .radicacion-opcion-icono { background: var(--papel); }
+.radicacion-opcion:has(:focus-visible) { outline: 2px solid var(--acento); outline-offset: 2px; }
+.radicacion-opcion input { width: 16px; height: 16px; margin: 0; accent-color: var(--acento); }
 
 /* Permisos por módulo. Antes era una retícula de tarjetas dentro de la tarjeta
    —doble borde, fondo gris y alturas dentadas—, y los módulos traen 2, 3, 4, 7 y
@@ -992,6 +1051,8 @@ textarea:-webkit-autofill:focus {
   background: var(--papel-2);
   border-radius: 0 0 var(--r-lg) var(--r-lg);
 }
+.modal-foot:has(.grupo-eliminar) { flex-wrap: wrap; }
+.grupo-eliminar { margin-right: auto; }
 
 /* ============================================================
    Avatar y persona
@@ -1351,15 +1412,68 @@ textarea:-webkit-autofill:focus {
 .lista-checks { display: grid; gap: 6px; }
 
 .expediente-cabecera {
-  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
-  align-items: stretch;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 29%);
 }
-.expediente-arbol .arbol { max-height: 18rem; overflow: auto; }
-.expediente-carpeta .card-head { flex-wrap: wrap; }
-.expediente-carpeta .card-head p { overflow-wrap: anywhere; }
+.expediente-arbol .arbol {
+  min-height: min(26rem, 44dvh);
+  max-height: 65dvh;
+  overflow: auto;
+  align-content: start;
+}
+.expediente-carpeta .card-head :is(h3, p) { overflow-wrap: anywhere; }
+.expediente-acciones { display: grid; gap: 8px; }
+.expediente-accion {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--borde-2);
+  border-radius: var(--r-sm);
+  background: var(--papel);
+  color: var(--texto);
+  font: inherit;
+  font-size: .86rem;
+  text-align: start;
+  cursor: pointer;
+}
+.expediente-accion:hover { background: var(--papel-2); border-color: var(--borde-fuerte); }
+.expediente-accion-documento { background: var(--azul-tenue); border-color: var(--azul-borde); }
+.expediente-accion-documento:hover { background: var(--azul-tenue); border-color: var(--azul); }
+.expediente-accion-icono {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-sm);
+  background: var(--papel-3);
+  color: var(--azul);
+}
+.expediente-accion-documento .expediente-accion-icono { background: var(--papel); }
+.expediente-accion > svg { color: var(--azul); }
+.expediente-accesos { display: grid; gap: 8px; }
+.expediente-acciones + .expediente-accesos,
+.expediente-gestion { border-top: 1px solid var(--borde); margin-top: 16px; padding-top: 12px; }
+.expediente-accesos h4 { display: flex; align-items: center; gap: 7px; font-size: .86rem; }
+.expediente-accesos h4 svg { color: var(--azul); }
+.expediente-accesos-lista { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.expediente-accesos-lista li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 9px;
+  border-radius: var(--r-sm);
+  background: var(--papel-2);
+  font-size: .82rem;
+}
+.expediente-accesos-lista li div { display: grid; overflow-wrap: anywhere; }
+.expediente-accesos-lista li div span { font-size: .73rem; color: var(--texto-3); }
 
 @media (max-width: 760px) {
   .expediente-cabecera { grid-template-columns: minmax(0, 1fr); }
+  .expediente-arbol .arbol { min-height: 0; max-height: 45dvh; }
 }
 
 .arbol { list-style: none; margin: 0; padding: 6px; display: grid; gap: 2px; }
@@ -1370,6 +1484,7 @@ textarea:-webkit-autofill:focus {
   gap: 8px;
   width: 100%;
   padding: 8px 10px;
+  padding-inline-start: calc(10px + min(var(--nivel, 0), 8) * clamp(8px, 2vw, 22px));
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -1383,10 +1498,9 @@ textarea:-webkit-autofill:focus {
 .arbol-nodo > span:nth-child(2) {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
+.arbol-nodo > svg { flex-shrink: 0; }
 
 .fila-nueva { background: color-mix(in srgb, var(--azul) 6%, transparent); }
 
@@ -1950,6 +2064,19 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--anillo);
 .plantilla-vista { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 24px; margin-top: 16px; }
 .plantilla-vista h3 { margin: 0 0 12px; }
 .plantilla-hoja { margin: 0; min-height: 280px; padding: clamp(16px, 4vw, 36px); border: 1px solid var(--borde); border-radius: 12px; color: var(--texto); background: var(--papel-2); font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.plantilla-acciones { align-items: center; flex-wrap: wrap; }
+.plantilla-acciones .icon-btn { flex-shrink: 0; }
+.plantilla-acciones .plantilla-desactivar {
+  color: var(--rojo);
+  border-color: var(--rojo-borde);
+  background: var(--rojo-tenue);
+}
+.plantilla-acciones .plantilla-desactivar:hover { color: var(--rojo); border-color: var(--rojo); }
+.plantilla-secciones button[aria-pressed="true"] {
+  color: var(--texto);
+  border-bottom-color: var(--azul-2);
+  font-weight: 600;
+}
 @media (max-width: 740px) { .plantilla-vista { grid-template-columns: minmax(0, 1fr); } }
 
 .expediente-vistas {
@@ -1960,8 +2087,22 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--anillo);
   margin: 1rem 0 .25rem;
   padding: .25rem;
   border-radius: .75rem;
-  background: #e6edf0;
+  border: 1px solid var(--borde);
+  background: var(--papel-2);
 }
-.expediente-vistas .btn { border: 0; box-shadow: none; }
-.expediente-vistas [aria-pressed="false"] { background: transparent; color: #345263; }
-.expediente-vistas [aria-pressed="true"] { background: #184c58; color: white; }
+.expediente-vistas button {
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: .5rem;
+  background: transparent;
+  color: var(--texto-2);
+  font-size: .86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.expediente-vistas [aria-pressed="false"]:hover { background: var(--papel-3); color: var(--texto); }
+.expediente-vistas [aria-pressed="true"] {
+  background: color-mix(in srgb, var(--azul) 17%, var(--papel));
+  border-color: var(--azul-borde);
+  color: var(--texto);
+}

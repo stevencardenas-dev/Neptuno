@@ -70,6 +70,10 @@ export const esquemaTiposDocumentales = z.object({
 export const esquemaIniciar = z.object({
   radicadoId: identificador('El radicado'),
   flujoId: identificador('El flujo'),
+  plazo: z.object({
+    desde: z.string().datetime({ message: 'Indica una fecha y hora de inicio válidas.' }).transform((valor) => new Date(valor)),
+    hasta: z.string().datetime({ message: 'Indica una fecha y hora de vencimiento válidas.' }).transform((valor) => new Date(valor)),
+  }).strict().refine(({ desde, hasta }) => hasta > desde, 'El vencimiento debe ser posterior al inicio del plazo.').optional(),
 });
 
 /** HU-066…HU-068: la acción y su observación. Devolver y cancelar la exigen. */
@@ -238,6 +242,7 @@ export interface TramiteDetalle {
   estadoActual: string;
   estado: string;
   iniciadoEn: Date;
+  plazoDesde: Date | null;
   venceEn: Date | null;
   finalizadoEn: Date | null;
   pasoActual: { id: string; nombre: string; tipo: string };

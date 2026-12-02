@@ -44,14 +44,10 @@ export function crearServicioRadicados({ repo, catalogos, workflow = null, exped
   return {
     /** HU-017, HU-018, HU-019, HU-024, HU-039, HU-040 */
     async crear(actor, cuerpo) {
-      const { flujoId, ...datos } = validar(esquemaCrear, cuerpo);
+      const { flujoId, plazo, ...datos } = validar(esquemaCrear, cuerpo);
       // HU-024: Recibido solo lo registra quien tenga el permiso (rol Radicador).
       if (datos.origen === 'RECIBIDO' && !actor.permisos.has(PERMISO_RECIBIDO)) {
         throw prohibido('Solo el rol Radicador puede radicar documentos de origen Recibido.');
-      }
-      // HU-040: marcar un documento como Copia exige el permiso de clase.
-      if (datos.clase === 'COPIA' && !actor.permisos.has(PERMISO_CLASE)) {
-        throw prohibido('No tienes permiso para marcar un documento como Copia.');
       }
       await validarMetadatos(repo, catalogos, actor, datos);
       const hoy = fechaLocal(ahora());
@@ -82,8 +78,18 @@ export function crearServicioRadicados({ repo, catalogos, workflow = null, exped
 
       }
 
+      const radicadoEn = ahora();
+      if (plazo) {
+        if (!flujoId) throw reglaInvalida('Selecciona un flujo de trabajo para definir un plazo.');
+        if (Date.parse(plazo.hasta) <= Date.parse(plazo.desde)) {
+          throw reglaInvalida('El vencimiento debe ser posterior al inicio del plazo.');
+        }
+        if (Date.parse(plazo.hasta) <= radicadoEn.getTime()) {
+          throw reglaInvalida('El vencimiento debe ser posterior a la hora actual.');
+        }
+      }
       const radicado = await repo.insertar(
-        { ...datos, areaId, nombreArea, nombreFlujo, estado: 'RADICADO', radicadoPor: actor.id, radicadoEn: ahora() },
+        { ...datos, areaId, nombreArea, nombreFlujo, estado: 'RADICADO', radicadoPor: actor.id, radicadoEn },
         { fecha: hoy },
         evento('radicado.creado', actor, (r) => `Se radicó el documento ${r.codigo} (${r.origen}): ${r.asunto}`),
       );
@@ -95,7 +101,8 @@ export function crearServicioRadicados({ repo, catalogos, workflow = null, exped
       let tramite;
       try {
         tramite = await workflow.iniciarTramite(
-          { radicadoId: radicado.id, radicadoCodigo: radicado.codigo, flujoId, tipoDocumentalId: datos.tipoDocumentalId },
+          { radicadoId: radicado.id, radicadoCodigo: radicado.codigo, flujoId, tipoDocumentalId: datos.tipoDocumentalId,
+            ...(plazo ? { plazo } : {}) },
           actor.token,
         );
       } catch (error) {

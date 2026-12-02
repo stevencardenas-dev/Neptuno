@@ -1,5 +1,5 @@
 import express, { Router } from 'express';
-import { reglaInvalida, noEncontrado } from '../errores.js';
+import { reglaInvalida, noEncontrado, prohibido } from '../errores.js';
 import { requierePermiso } from '../seguridad.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -12,8 +12,8 @@ function idValido(...ids) {
 export function enviarArchivo(flujo, anexo, res) {
   res.setHeader('Content-Type', anexo.tipoMime);
   res.setHeader('Content-Length', String(anexo.tamanoBytes));
-  // El nombre viaja entre comillas y con los caracteres problemáticos escapados.
-  const nombre = anexo.nombreOriginal.replace(/["\\]/g, '_');
+  // El nombre alternativo usa ASCII y filename* conserva los caracteres originales.
+  const nombre = anexo.nombreOriginal.replace(/[^\x20-\x7E]|["\\]/g, '_');
   res.setHeader('Content-Disposition', `attachment; filename="${nombre}"; filename*=UTF-8''${encodeURIComponent(anexo.nombreOriginal)}`);
   flujo.on('error', () => res.destroy());
   flujo.pipe(res);
@@ -36,6 +36,8 @@ function contenidoBase64(texto) {
 
 export function crearRutasAnexos(servicio, expediente = null) {
   const r = Router();
+  const permisosExpediente = ['expediente:ver', 'expediente:administrar'];
+  const permisosDescargaExpediente = [...permisosExpediente, 'expediente:cargar'];
 
   r.post(
     '/radicados/:id/anexos',
@@ -87,6 +89,14 @@ export function crearRutasAnexos(servicio, expediente = null) {
     res.json(await servicio.listar(req.params.id));
   });
 
+  if (expediente) {
+    r.get('/expediente/radicados/:id/anexos', requierePermiso(...permisosExpediente), async (req, res) => {
+      if (!idValido(req.params.id)) throw noEncontrado('El radicado no existe.');
+      await expediente.exigirRadicadoArchivado(req.actor, req.params.id);
+      res.json(await servicio.listar(req.params.id));
+    });
+  }
+
   /** HU-034: anexos de un documento No radicable del expediente. */
   r.post(
     '/documentos-expediente/:id/anexos',
@@ -112,15 +122,25 @@ export function crearRutasAnexos(servicio, expediente = null) {
     },
   );
 
-  r.get('/documentos-expediente/:id/anexos', requierePermiso('expediente:ver', 'expediente:administrar'), async (req, res) => {
+  r.get('/documentos-expediente/:id/anexos', requierePermiso(...permisosExpediente), async (req, res) => {
     if (!idValido(req.params.id)) throw noEncontrado('El documento del expediente no existe.');
     await expediente?.obtenerDocumento(req.actor, req.params.id);
     res.json(await servicio.listarDeDocumento(req.params.id));
   });
 
-  r.get('/anexos/:anexoId/descarga', requierePermiso('radicados:consultar', 'expediente:ver', 'expediente:cargar'), async (req, res) => {
+  r.get('/anexos/:anexoId/descarga', requierePermiso('radicados:consultar', ...permisosDescargaExpediente), async (req, res) => {
     if (!idValido(req.params.anexoId)) throw noEncontrado('El anexo no existe.');
-    const { anexo, flujo } = await servicio.descargar(req.params.anexoId);
+    const { anexo, flujo } = await servicio.descargar(req.params.anexoId, async (archivo) => {
+      if (!archivo.documentoExpedienteId && req.actor.permisos.has('radicados:consultar')) return;
+      if (!expediente || !permisosDescargaExpediente.some((permiso) => req.actor.permisos.has(permiso))) {
+        throw prohibido('No tienes permiso para descargar este archivo.');
+      }
+      if (archivo.documentoExpedienteId) {
+        await expediente.obtenerDocumento(req.actor, archivo.documentoExpedienteId);
+      } else {
+        await expediente.exigirRadicadoArchivado(req.actor, archivo.radicadoId);
+      }
+    });
     enviarArchivo(flujo, anexo, res);
   });
 

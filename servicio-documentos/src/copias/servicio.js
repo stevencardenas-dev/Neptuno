@@ -7,7 +7,15 @@ import { esquemaCopia, validar } from './modelo.js';
  * modifica el trámite ni el documento original.
  */
 export function crearServicioCopias({ repo, catalogos }) {
+  async function obtenerRecibida(actor, copiaId) {
+    const copia = await repo.obtener(copiaId);
+    if (!copia || copia.destinatarioId !== actor.id) throw noEncontrado('La copia no existe.');
+    return copia;
+  }
+
   return {
+    obtenerRecibida,
+
     async enviar(actor, radicadoId, cuerpo) {
       const datos = validar(esquemaCopia, cuerpo);
       const radicado = await repo.radicado(radicadoId);
@@ -46,8 +54,7 @@ export function crearServicioCopias({ repo, catalogos }) {
     },
 
     async marcarLeida(actor, copiaId) {
-      const copia = await repo.obtener(copiaId);
-      if (!copia || copia.destinatarioId !== actor.id) throw noEncontrado('La copia no existe.');
+      await obtenerRecibida(actor, copiaId);
       return repo.marcarLeida(copiaId, actor.id);
     },
   };

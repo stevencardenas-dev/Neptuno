@@ -1,9 +1,10 @@
 import { TablaPaginada } from '../components/Paginacion.jsx'
 import { useState } from 'react'
+import { ModalArchivos } from '../components/ArchivosDocumento.jsx'
 import Filtros from '../components/Filtros.jsx'
 import { BotonActualizar, Card, Note, PageHead } from '../components/ui.jsx'
 import { usePeticion } from '../api/usePeticion.js'
-import { bandejaDeCopias, marcarCopiaLeida } from '../api/documentos.js'
+import { bandejaDeCopias, descargarAnexoDeCopia, listarAnexosDeCopia, marcarCopiaLeida } from '../api/documentos.js'
 import { formatearFechaHora } from '../util/formato.js'
 import { IconInfo, IconOjo } from '../components/Icons.jsx'
 
@@ -19,6 +20,7 @@ const ETIQUETA_ORIGEN = { INTERNO: 'Interno', EXTERNO: 'Externo', RECIBIDO: 'Rec
 
 export default function Copias() {
   const [soloNoLeidas, setSoloNoLeidas] = useState(false)
+  const [seleccionada, setSeleccionada] = useState(null)
   const lista = usePeticion(
     () => bandejaDeCopias({ noLeidas: soloNoLeidas ? 'true' : undefined }),
     [soloNoLeidas],
@@ -29,8 +31,9 @@ export default function Copias() {
   const sinLeer = copias.filter((copia) => !copia.leidaEn).length
 
   async function abrir(copia) {
-    if (copia.leidaEn) return
+    setSeleccionada(copia)
     setError(null)
+    if (copia.leidaEn) return
     try {
       await marcarCopiaLeida(copia.id)
       lista.recargar()
@@ -97,13 +100,10 @@ export default function Copias() {
                     <td className="muted">{formatearFechaHora(copia.enviadaEn)}</td>
                     <td>
                       <div className="td-actions">
-                        {copia.leidaEn ? (
-                          <span className="badge gris">Leída</span>
-                        ) : (
-                          <button className="btn ghost sm" type="button" onClick={() => abrir(copia)}>
-                            <IconOjo size={15} /> Marcar leída
-                          </button>
-                        )}
+                        {copia.leidaEn ? <span className="badge gris">Leída</span> : null}
+                        <button className="btn ghost sm" type="button" onClick={() => abrir(copia)}>
+                          <IconOjo size={15} /> Ver archivos
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -122,6 +122,16 @@ export default function Copias() {
             </div>
           ) : null}
       </Card>
+
+      {seleccionada ? (
+        <ModalArchivos
+          key={seleccionada.id}
+          titulo={`${seleccionada.radicado.codigo} · ${seleccionada.radicado.asunto}`}
+          listar={() => listarAnexosDeCopia(seleccionada.id)}
+          descargar={(anexoId) => descargarAnexoDeCopia(seleccionada.id, anexoId)}
+          onCerrar={() => setSeleccionada(null)}
+        />
+      ) : null}
 
       <div className="mt-16">
         <Note icono={<IconInfo size={17} />}>

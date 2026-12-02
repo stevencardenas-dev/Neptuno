@@ -81,12 +81,25 @@ test('esquema MySQL del workflow', { skip: !activo && 'define PRUEBA_MYSQL_HOST 
 
     const inicio = {
       radicadoId: randomUUID(), radicadoCodigo: 'RAD-1', radicadoAsunto: 'Prueba',
-      flujoId, flujoNombre: 'Flujo de prueba', versionId, estadoInicial: (await repo.estadoInicial(versionId))!, slaGlobal: null,
+      flujoId, flujoNombre: 'Flujo de prueba', versionId, estadoInicial: (await repo.estadoInicial(versionId))!, slaGlobal: 60,
     };
     await assert.rejects(repo.crear(inicio, actor, async () => { throw new Error('Archivo fallido'); }), /Archivo fallido/);
     const [[{ total }]] = await pool.query<any[]>('select count(*) as total from tramite');
     assert.equal(Number(total), 0);
-    assert.ok(await repo.crear(inicio, actor, async () => {}));
+    const idPorDefecto = await repo.crear(inicio, actor, async () => {});
+    const porDefecto = (await repo.detalle(idPorDefecto))!;
+    assert.equal(porDefecto.plazoDesde, null);
+    assert.equal(porDefecto.venceEn!.getTime() - porDefecto.iniciadoEn.getTime(), 3_600_000);
+
+    const desde = new Date(Math.floor(Date.now() / 1000) * 1000);
+    const hasta = new Date(desde.getTime() + 172_834_000);
+    const idConPlazo = await repo.crear({
+      ...inicio, radicadoId: randomUUID(), plazo: { desde, hasta },
+    }, actor, async () => {});
+    const conPlazo = (await repo.detalle(idConPlazo))!;
+    assert.deepEqual(conPlazo.plazoDesde, desde);
+    assert.deepEqual(conPlazo.venceEn, hasta);
+    assert.deepEqual(conPlazo.tareaAbierta?.venceEn, hasta);
   } finally {
     await pool.query('drop database workflow_prueba');
     await pool.end();

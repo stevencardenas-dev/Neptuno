@@ -6,6 +6,10 @@ export function formatearFecha(iso) {
   return new Date(iso).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' })
 }
 
+export function formatearPlazo(iso) {
+  return new Date(iso).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'medium', hour12: false })
+}
+
 /** Fecha con hora para los hechos de auditoría: «17 oct 2026, 5:42 p. m.».
  *  El año completo importa cuando un registro se cita en un informe meses después. */
 export function formatearFechaHora(iso) {

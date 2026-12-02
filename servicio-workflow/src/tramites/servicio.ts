@@ -105,6 +105,9 @@ export class ServicioTramites {
     if (radicado.estado === 'ANULADO') throw conflicto('Un radicado anulado no se puede enviar a un flujo.');
     if (radicado.estado === 'EN_TRAMITE') throw conflicto('Ese radicado ya está en un trámite.');
     if (radicado.estado === 'FINALIZADO') throw conflicto('Ese radicado ya terminó su trámite.');
+    if (datos.plazo && datos.plazo.hasta.getTime() <= Date.now()) {
+      throw datosInvalidos('El vencimiento debe ser posterior a la hora actual.');
+    }
 
     const id = await this.repo.crear(
       {
@@ -118,6 +121,7 @@ export class ServicioTramites {
         versionId: flujo.versionId,
         estadoInicial: inicial,
         slaGlobal: flujo.sla,
+        plazo: datos.plazo,
       },
       autor(actor),
       () => this.documentos.marcarEstado(radicado.id, 'EN_TRAMITE', { carpetaId, version: radicado.version, ...(radicado.guardarEnExpediente != null ? { nombreFlujo: flujo.nombre } : {}) }),

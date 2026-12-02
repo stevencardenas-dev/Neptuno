@@ -160,11 +160,15 @@ describe('API de radicados', () => {
       assert.match(con.datos.codigo, /^\d{8}3\d{4}$/);
     });
 
-    it('marcar Copia exige radicados:clase', async () => {
-      const permisos = TODOS.filter((p) => p !== 'radicados:clase');
-      assert.equal((await llamar('POST', '', { cuerpo: { ...cuerpoBase(), clase: 'COPIA' }, permisos })).estado, 403);
-      const ok = await llamar('POST', '', { cuerpo: { ...cuerpoBase(), clase: 'COPIA' } });
-      assert.equal(ok.datos.clase, 'COPIA');
+    it('rechaza crear como Copia incluso con permiso para editar la clase', async () => {
+      const cantidadEventos = repo._eventos.length;
+      const copia = await llamar('POST', '', { cuerpo: { ...cuerpoBase(), clase: 'COPIA' } });
+      assert.equal(copia.estado, 400);
+      assert.match(copia.datos.detalles.join(' '), /se crean como Original/);
+      assert.equal(repo._eventos.length, cantidadEventos);
+      const original = await llamar('POST', '', { cuerpo: cuerpoBase() });
+      assert.equal(original.estado, 201);
+      assert.equal(original.datos.clase, 'ORIGINAL');
     });
   });
 

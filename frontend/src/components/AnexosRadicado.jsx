@@ -2,9 +2,8 @@ import { useState } from 'react'
 import { Modal } from './ui.jsx'
 import { cargarArchivosDeRadicado, descargarAnexo, eliminarAnexo, listarAnexos } from '../api/documentos.js'
 import { usePeticion } from '../api/usePeticion.js'
-import { formatearFecha } from '../util/formato.js'
-import { guardarArchivo, tamanoLegible } from '../util/archivos.js'
-import { IconAdjuntar, IconDescargar, IconInfo, IconPapelera } from './Icons.jsx'
+import { ListaArchivos } from './ArchivosDocumento.jsx'
+import { IconAdjuntar, IconInfo } from './Icons.jsx'
 
 /** Extensiones que acepta el servicio (HU-026); el navegador filtra el diálogo. */
 export const TIPOS_DE_ANEXO = '.pdf,.png,.jpg,.jpeg,.docx,.xlsx'
@@ -17,7 +16,6 @@ export const TIPOS_DE_ANEXO = '.pdf,.png,.jpg,.jpeg,.docx,.xlsx'
 export function AnexosRadicado({ radicadoId, puedeCargar, puedeEliminar, revision = 0 }) {
   const lista = usePeticion(() => listarAnexos(radicadoId), [radicadoId, revision])
   const [subiendo, setSubiendo] = useState(false)
-  const [descargando, setDescargando] = useState('')
   const [porEliminar, setPorEliminar] = useState(null)
   const [motivo, setMotivo] = useState('')
   const [error, setError] = useState(null)
@@ -38,19 +36,6 @@ export function AnexosRadicado({ radicadoId, puedeCargar, puedeEliminar, revisio
       setSubiendo(false)
       // Permite volver a elegir el mismo archivo si el primer intento falló.
       evento.target.value = ''
-    }
-  }
-
-  async function descargar(anexo) {
-    setDescargando(anexo.id)
-    setError(null)
-    try {
-      const { blob, nombre } = await descargarAnexo(anexo.id)
-      guardarArchivo(blob, nombre)
-    } catch (fallo) {
-      setError(fallo)
-    } finally {
-      setDescargando('')
     }
   }
 
@@ -86,46 +71,9 @@ export function AnexosRadicado({ radicadoId, puedeCargar, puedeEliminar, revisio
         ) : null}
       </div>
 
-      {lista.error ? <div className="error-message">{lista.error}</div> : null}
-      {error ? <div className="error-message">{error.message}</div> : null}
-
-      {anexos.length ? (
-        <ul className="lista-simple">
-          {anexos.map((anexo) => (
-            <li key={anexo.id}>
-              <span>
-                {anexo.nombreOriginal}
-                <small className="muted" style={{ display: 'block' }}>
-                  {tamanoLegible(anexo.tamanoBytes)} · cargado el {formatearFecha(anexo.cargadoEn)}
-                </small>
-              </span>
-              <button
-                className="btn ghost sm"
-                type="button"
-                title="Descargar"
-                disabled={descargando === anexo.id}
-                onClick={() => descargar(anexo)}
-              >
-                <IconDescargar size={15} />
-              </button>
-              {puedeEliminar ? (
-                <button
-                  className="btn ghost sm"
-                  type="button"
-                  title="Eliminar el anexo"
-                  onClick={() => { setPorEliminar(anexo); setMotivo('') }}
-                >
-                  <IconPapelera size={15} />
-                </button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="muted small">
-          {lista.cargando ? 'Consultando los anexos…' : 'Este radicado no tiene anexos.'}
-        </p>
-      )}
+      {error ? <div className="error-message" role="alert">{error.message}</div> : null}
+      <ListaArchivos consulta={lista} descargar={descargarAnexo} mensajeVacio="Este radicado no tiene anexos."
+        onEliminar={puedeEliminar ? (anexo) => { setPorEliminar(anexo); setMotivo('') } : undefined} />
 
       {puedeCargar && !anexos.length ? (
         <span className="hint">

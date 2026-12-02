@@ -215,6 +215,12 @@ export function crearServicioExpediente({ repo, catalogos }) {
       return documento;
     },
 
+    async exigirRadicadoArchivado(actor, radicadoId) {
+      const carpetaId = await repo.carpetaDeRadicado(radicadoId);
+      if (!carpetaId) throw noEncontrado('El radicado no está archivado en el expediente.');
+      await exigirNivel(actor, carpetaId, 'VER');
+    },
+
     /** Un documento solo se adjunta si quien lo hace puede cargar en su carpeta. */
     async exigirDocumentoParaAnexos(actor, documentoId) {
       const documento = await repo.documento(documentoId);

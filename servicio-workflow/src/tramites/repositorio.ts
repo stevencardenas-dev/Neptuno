@@ -241,23 +241,25 @@ export class RepositorioTramites {
       versionId: string;
       estadoInicial: FilaPaso;
       slaGlobal: number | null;
+      plazo?: { desde: Date; hasta: Date };
     },
     actor: Autor,
     archivar: () => Promise<void>,
   ): Promise<string> {
     const id = randomUUID();
     const ahora = new Date();
+    const venceEn = datos.plazo?.hasta ?? sumarMinutos(ahora, datos.slaGlobal);
     await enTransaccion(this.pool, async (cx) => {
       try {
         await cx.query(
           `insert into tramite (id, radicado_id, radicado_codigo, radicado_asunto, tipo_documental_id, origen,
-             flujo_id, flujo_nombre, version_id, estado_actual_id, estado, iniciado_por, iniciado_en, vence_en)
+             flujo_id, flujo_nombre, version_id, estado_actual_id, estado, iniciado_por, iniciado_en, plazo_desde, vence_en)
            values (uuid_to_bin(?), uuid_to_bin(?), ?, ?, uuid_to_bin(?), ?, uuid_to_bin(?), ?, uuid_to_bin(?),
-                   uuid_to_bin(?), 'EN_CURSO', uuid_to_bin(?), ?, ?)`,
+                   uuid_to_bin(?), 'EN_CURSO', uuid_to_bin(?), ?, ?, ?)`,
           [
             id, datos.radicadoId, datos.radicadoCodigo, datos.radicadoAsunto,
             datos.tipoDocumentalId ?? null, datos.origen ?? null, datos.flujoId, datos.flujoNombre,
-            datos.versionId, datos.estadoInicial.id, actor.id, ahora, sumarMinutos(ahora, datos.slaGlobal),
+            datos.versionId, datos.estadoInicial.id, actor.id, ahora, datos.plazo?.desde ?? null, venceEn,
           ],
         );
       } catch (error: any) {
@@ -272,7 +274,7 @@ export class RepositorioTramites {
                  uuid_to_bin(?), ?, ?)`,
         [randomUUID(), id, datos.estadoInicial.id, actor.id, actor.correo, ahora],
       );
-      await this.crearTarea(cx, id, datos.estadoInicial, ahora, sumarMinutos(ahora, datos.slaGlobal));
+      await this.crearTarea(cx, id, datos.estadoInicial, ahora, venceEn);
       await registrarEvento(cx, {
         tipo: 'tramite.iniciado',
         entidad: 'tramite',
@@ -285,6 +287,7 @@ export class RepositorioTramites {
           radicadoCodigo: datos.radicadoCodigo,
           flujoId: datos.flujoId,
           paso: datos.estadoInicial.id,
+          ...(datos.plazo ? { plazoDesde: datos.plazo.desde, venceEn } : {}),
         },
       });
       await archivar();
@@ -794,7 +797,7 @@ export class RepositorioTramites {
               bin_to_uuid(tr.flujo_id) as flujoId, tr.flujo_nombre as flujoNombre,
               bin_to_uuid(tr.version_id) as versionId, tr.estado,
               bin_to_uuid(tr.tipo_documental_id) as tipoDocumentalId, tr.origen,
-              tr.iniciado_en as iniciadoEn, tr.vence_en as venceEn, tr.finalizado_en as finalizadoEn,
+              tr.iniciado_en as iniciadoEn, tr.plazo_desde as plazoDesde, tr.vence_en as venceEn, tr.finalizado_en as finalizadoEn,
               bin_to_uuid(tr.estado_actual_id) as estadoActualId, es.nombre as pasoNombre, es.tipo as pasoTipo,
               bin_to_uuid(es.id) as pasoId
          from tramite tr join estado_flujo es on es.id = tr.estado_actual_id
@@ -864,6 +867,7 @@ export class RepositorioTramites {
       estadoActual: t.pasoNombre,
       estado: t.estado,
       iniciadoEn: t.iniciadoEn,
+      plazoDesde: t.plazoDesde,
       venceEn: t.venceEn,
       finalizadoEn: t.finalizadoEn,
       pasoActual: { id: t.pasoId, nombre: t.pasoNombre, tipo: t.pasoTipo },

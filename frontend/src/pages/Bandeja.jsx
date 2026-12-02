@@ -5,7 +5,7 @@ import { BotonActualizar, Card, KV, Modal, Note, PageHead } from '../components/
 import { usePeticion } from '../api/usePeticion.js'
 import { consultarTramite, ejecutarTarea, firmarTarea, liberarTarea, listarBandeja, tomarTarea } from '../api/workflow.js'
 import { listarTiposDocumentales } from '../api/catalogos.js'
-import { formatearFecha, formatearFechaHora, etiquetaOrigen } from '../util/formato.js'
+import { formatearFecha, formatearFechaHora, formatearPlazo, etiquetaOrigen } from '../util/formato.js'
 import { useSesion } from '../sesion/SesionProvider.jsx'
 import { IconBandeja, IconCheck, IconEscudo, IconInfo } from '../components/Icons.jsx'
 
@@ -37,9 +37,9 @@ const ACCIONES = {
 /** Plazo de la tarea: el semáforo se calcula contra `venceEn` (HU-073, HU-074). */
 function plazo(tarea) {
   if (!tarea.venceEn) return { tono: 'gris', texto: 'Sin plazo' }
-  if (tarea.vencida) return { tono: 'rojo', texto: `Vencida el ${formatearFecha(tarea.venceEn)}` }
+  if (tarea.vencida) return { tono: 'rojo', texto: `Vencida el ${formatearPlazo(tarea.venceEn)}` }
   const horas = (new Date(tarea.venceEn).getTime() - Date.now()) / 3_600_000
-  return { tono: horas <= 24 ? 'ambar' : 'verde', texto: `Vence el ${formatearFecha(tarea.venceEn)}` }
+  return { tono: horas <= 24 ? 'ambar' : 'verde', texto: `Vence el ${formatearPlazo(tarea.venceEn)}` }
 }
 
 /** Estado de la tarea tal como lo ve quien la atiende. */

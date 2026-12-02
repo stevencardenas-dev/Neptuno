@@ -46,7 +46,7 @@ function detalle() {
     tipoDocumentalId: RADICADO.tipoDocumentalId, origen: 'INTERNO', semaforo: 'SIN_PLAZO',
     documento: null, anexos: [], firmas: [],
     estadoActualId: PASO, estadoActual: 'Revisión', estado: 'EN_CURSO',
-    iniciadoEn: new Date(), venceEn: null, finalizadoEn: null,
+    iniciadoEn: new Date(), plazoDesde: null, venceEn: null, finalizadoEn: null,
     pasoActual: { id: PASO, nombre: 'Revisión', tipo: 'INTERMEDIO' },
     tareaAbierta: {
       id: TAREA, tramiteId: TRAMITE, radicadoId: RADICADO.id, radicadoCodigo: RADICADO.codigo,

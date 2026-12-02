@@ -32,11 +32,15 @@ export const esquemaCrear = z
   .object({
     ...campos,
     origen: z.enum(['INTERNO', 'EXTERNO', 'RECIBIDO'], { errorMap: () => ({ message: 'El origen debe ser INTERNO, EXTERNO o RECIBIDO' }) }),
-    clase: z.enum(['ORIGINAL', 'COPIA'], { errorMap: () => ({ message: 'La clase debe ser ORIGINAL o COPIA' }) }).default('ORIGINAL'),
+    clase: z.literal('ORIGINAL', { errorMap: () => ({ message: 'Los radicados nuevos se crean como Original.' }) }).default('ORIGINAL'),
     folios: campos.folios.default(1),
     // Flujo de trabajo con el que arranca el trámite del radicado; es opcional.
     guardarEnExpediente: z.boolean().optional(),
     flujoId: uuid('El flujo').nullable().optional(),
+    plazo: z.object({
+      desde: z.string().datetime({ message: 'Indica una fecha y hora de inicio válidas.' }),
+      hasta: z.string().datetime({ message: 'Indica una fecha y hora de vencimiento válidas.' }),
+    }).strict().optional(),
   })
   .strict();
 

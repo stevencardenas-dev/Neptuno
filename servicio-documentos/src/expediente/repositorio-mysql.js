@@ -306,6 +306,14 @@ export function crearRepositorioExpediente(pool) {
       return filas.map(aDocumento);
     },
 
+    async carpetaDeRadicado(id) {
+      const [[fila]] = await pool.execute(
+        'select bin_to_uuid(carpeta_id) as carpetaId from radicado where id = uuid_to_bin(?)',
+        [id],
+      );
+      return fila?.carpetaId ?? null;
+    },
+
     /** Radicados archivados en alguna carpeta, para dibujarlos en el árbol (HU-032). */
     async radicadosEnCarpetas() {
       const [filas] = await pool.query(

@@ -4,7 +4,7 @@ import { usePeticion } from '../api/usePeticion.js'
 import { crearGrupo, editarGrupo, eliminarGrupo, listarGrupos, reemplazarMiembrosDeGrupo } from '../api/workflow.js'
 import { listarUsuarios } from '../api/usuarios.js'
 import { formatearFecha } from '../util/formato.js'
-import { IconInfo, IconMas, IconPapelera } from '../components/Icons.jsx'
+import { IconEditar, IconInfo, IconMas, IconPapelera } from '../components/Icons.jsx'
 
 /**
  * Grupos de trabajo (HU-069).
@@ -14,13 +14,14 @@ import { IconInfo, IconMas, IconPapelera } from '../components/Icons.jsx'
  * miembros se validan contra el catálogo de usuarios al guardar.
  */
 
-function ModalGrupo({ grupo, usuarios, onCerrar, onGuardado }) {
+function ModalGrupo({ grupo, usuarios, onCerrar, onCambio }) {
   const [nombre, setNombre] = useState(grupo?.nombre ?? '')
   const [descripcion, setDescripcion] = useState(grupo?.descripcion ?? '')
   const [miembros, setMiembros] = useState(grupo?.miembros ?? [])
   const [busqueda, setBusqueda] = useState('')
   const [error, setError] = useState(null)
   const [guardando, setGuardando] = useState(false)
+  const [confirmaEliminar, setConfirmaEliminar] = useState(false)
 
   const visibles = useMemo(() => {
     const texto = busqueda.trim().toLowerCase()
@@ -46,7 +47,7 @@ function ModalGrupo({ grupo, usuarios, onCerrar, onGuardado }) {
       else await crearGrupo(datos)
       // Los miembros se reemplazan aparte: editar el grupo no toca su composición.
       if (grupo) await reemplazarMiembrosDeGrupo(grupo.id, miembros)
-      onGuardado()
+      onCambio()
     } catch (fallo) {
       setError(fallo)
     } finally {
@@ -54,15 +55,51 @@ function ModalGrupo({ grupo, usuarios, onCerrar, onGuardado }) {
     }
   }
 
+  async function eliminar() {
+    setGuardando(true)
+    setError(null)
+    try {
+      await eliminarGrupo(grupo.id)
+      onCambio()
+    } catch (fallo) {
+      setError(fallo)
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  if (confirmaEliminar) {
+    return (
+      <Modal key="eliminar" open title="Eliminar grupo" sub={grupo.nombre} onClose={guardando ? undefined : onCerrar}
+        footer={[
+          <button key="v" className="btn secondary" type="button" disabled={guardando}
+            onClick={() => { setConfirmaEliminar(false); setError(null) }}>Volver a editar</button>,
+          <button key="e" className="btn danger" type="button" disabled={guardando} onClick={eliminar}>
+            <IconPapelera size={16} /> {guardando ? 'Eliminando…' : 'Confirmar eliminación'}
+          </button>,
+        ]}>
+        <p>El grupo y su lista de miembros se eliminarán de forma permanente.</p>
+        {error ? <div className="error-message" role="alert">{error.message}</div> : null}
+      </Modal>
+    )
+  }
+
   return (
     <Modal
+      key="editar"
       open
       title={grupo ? 'Editar grupo' : 'Nuevo grupo de trabajo'}
       sub={grupo ? grupo.nombre : 'Cualquiera de sus miembros puede atender el paso'}
-      onClose={onCerrar}
+      onClose={guardando ? undefined : onCerrar}
       ancho="640px"
       footer={[
-        <button key="c" className="btn secondary" type="button" onClick={onCerrar}>Cancelar</button>,
+        grupo ? (
+          <button key="e" className="btn danger sm grupo-eliminar" type="button" disabled={guardando}
+            onClick={() => { setConfirmaEliminar(true); setError(null) }}>
+            <IconPapelera size={15} /> Eliminar grupo
+          </button>
+        ) : null,
+        <button key="c" className="btn secondary" type="button" disabled={guardando} onClick={onCerrar}>Cancelar</button>,
         <button key="g" className="btn" type="submit" form="form-grupo" disabled={guardando || nombre.trim().length < 3}>
           {guardando ? 'Guardando…' : 'Guardar grupo'}
         </button>,
@@ -106,21 +143,10 @@ export default function Grupos() {
   const grupos = usePeticion(listarGrupos, [])
   const usuarios = usePeticion(() => listarUsuarios({ estado: 'ACTIVO', tamano: 100 }), [])
   const [modal, setModal] = useState(null)
-  const [error, setError] = useState(null)
 
   const lista = grupos.datos ?? []
   const personas = usuarios.datos?.contenido ?? []
   const nombreDe = (id) => personas.find((usuario) => usuario.id === id)?.nombre ?? id.slice(0, 8)
-
-  async function borrar(grupo) {
-    setError(null)
-    try {
-      await eliminarGrupo(grupo.id)
-      grupos.recargar()
-    } catch (fallo) {
-      setError(fallo)
-    }
-  }
 
   return (
     <>
@@ -134,19 +160,19 @@ export default function Grupos() {
         ]}
       />
 
-      {error ? <div className="error-message">{error.message}</div> : null}
       {grupos.error ? <div className="error-message">{grupos.error}</div> : null}
 
       <div className="grid grid-2 mt-16">
         {lista.map((grupo) => (
           <Card
             key={grupo.id}
+            className="grupo-card"
             title={grupo.nombre}
             sub={grupo.descripcion ?? 'Sin descripción'}
             actions={[
-              <button key="e" className="btn ghost sm" type="button" onClick={() => setModal({ grupo })}>Editar</button>,
-              <button key="b" className="btn ghost sm danger" type="button" onClick={() => borrar(grupo)}>
-                <IconPapelera size={15} />
+              <button key="e" className="icon-btn" type="button" title="Editar grupo"
+                aria-label={`Editar ${grupo.nombre}`} onClick={() => setModal({ grupo })}>
+                <IconEditar size={17} />
               </button>,
             ]}
           >
@@ -183,7 +209,7 @@ export default function Grupos() {
           grupo={modal.grupo}
           usuarios={personas}
           onCerrar={() => setModal(null)}
-          onGuardado={() => { setModal(null); grupos.recargar() }}
+          onCambio={() => { setModal(null); grupos.recargar() }}
         />
       ) : null}
     </>

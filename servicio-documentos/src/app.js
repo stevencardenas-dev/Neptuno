@@ -50,7 +50,7 @@ export function crearApp({ config, repo, repoAnexos, repoExpediente, repoPlantil
     api.use(crearRutasPlantillas(crearServicioPlantillas({ repo: repoPlantillas, anexos: servicioAnexos, almacen, catalogos })));
   }
   if (repoCopias) {
-    api.use(crearRutasCopias(crearServicioCopias({ repo: repoCopias, catalogos })));
+    api.use(crearRutasCopias(crearServicioCopias({ repo: repoCopias, catalogos }), servicioAnexos));
   }
   app.use('/api/documentos', api);
 

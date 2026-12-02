@@ -65,6 +65,14 @@ export function descargarAnexo(anexoId) {
   return descargar(`/anexos/${anexoId}/descarga`, { base: BASE_DOCUMENTOS })
 }
 
+export function listarAnexosDeRadicadoArchivado(id) {
+  return peticion(`/expediente/radicados/${id}/anexos`, { base: BASE_DOCUMENTOS })
+}
+
+export function listarAnexosDeExpediente(id) {
+  return peticion(`/documentos-expediente/${id}/anexos`, { base: BASE_DOCUMENTOS })
+}
+
 /**
  * HU-027: varios archivos en una sola petición. El servicio los recibe en JSON y en
  * base64, así que aquí se leen todos antes de enviarlos.
@@ -240,4 +248,12 @@ export function bandejaDeCopias(filtros = {}) {
 
 export function marcarCopiaLeida(id) {
   return peticion(`/copias/${id}/leer`, { metodo: 'POST', base: BASE_DOCUMENTOS })
+}
+
+export function listarAnexosDeCopia(id) {
+  return peticion(`/copias/${id}/anexos`, { base: BASE_DOCUMENTOS })
+}
+
+export function descargarAnexoDeCopia(id, anexoId) {
+  return descargar(`/copias/${id}/anexos/${anexoId}/descarga`, { base: BASE_DOCUMENTOS })
 }

@@ -1,7 +1,8 @@
 import { TablaPaginada } from '../components/Paginacion.jsx'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Card, KV, Modal, Note, PageHead } from '../components/ui.jsx'
+import { ModalArchivos } from '../components/ArchivosDocumento.jsx'
+import { Card, Modal, Note, PageHead } from '../components/ui.jsx'
 import { usePeticion } from '../api/usePeticion.js'
 import {
   accesosDeCarpeta,
@@ -9,8 +10,11 @@ import {
   cargarAnexoDeExpediente,
   crearCarpeta,
   crearDocumentoDeExpediente,
+  descargarAnexo,
   desactivarCarpeta,
   editarCarpeta,
+  listarAnexosDeExpediente,
+  listarAnexosDeRadicadoArchivado,
   reemplazarAccesosDeCarpeta,
 } from '../api/documentos.js'
 import { listarAreas } from '../api/catalogos.js'
@@ -18,7 +22,7 @@ import { listarRoles } from '../api/roles.js'
 import { useSesion } from '../sesion/SesionProvider.jsx'
 import { formatearFecha } from '../util/formato.js'
 import { indexarCarpetas } from '../util/expediente.js'
-import { IconArchivo, IconCarpeta, IconInfo, IconMas } from '../components/Icons.jsx'
+import { IconArchivo, IconCarpeta, IconEscudo, IconInfo, IconMas, IconOjo } from '../components/Icons.jsx'
 
 /**
  * Expediente central (HU-030…HU-034): árbol de carpetas por área, subcarpetas
@@ -31,47 +35,45 @@ import { IconArchivo, IconCarpeta, IconInfo, IconMas } from '../components/Icons
 
 const NOMBRE_NIVEL = { VER: 'Consultar', CARGAR: 'Cargar', ADMINISTRAR: 'Administrar' }
 
-/** HU-033: los accesos vigentes de la carpeta, sin tener que abrir el diálogo. */
-function TabAccesos({ carpeta, administra, roles, areas, onEditar }) {
-  const consulta = usePeticion(() => accesosDeCarpeta(carpeta.id), [carpeta.id])
+function AccesosCarpeta({ carpeta, puedeConsultar, revision, roles, areas, onEditar }) {
+  const consulta = usePeticion(
+    () => puedeConsultar ? accesosDeCarpeta(carpeta.id) : Promise.resolve([]),
+    [carpeta.id, puedeConsultar, revision],
+  )
   const accesos = consulta.datos ?? []
   const nombreDe = (acceso) => (acceso.tipoSujeto === 'ROL' ? roles : areas)
     .find((sujeto) => sujeto.id === acceso.sujetoId)?.nombre ?? 'Sujeto no disponible'
 
   return (
-    <Card
-      title='Accesos de la carpeta'
-      sub={carpeta.ruta}
-      actions={administra ? [
-        <button key='e' className='btn secondary sm' type='button' onClick={onEditar}>Editar accesos</button>,
-      ] : null}
-    >
-      <div className='stack'>
-        <Note icono={<IconInfo size={17} />}>
-          El área dueña siempre administra. Lo que se concede aquí se hereda a las subcarpetas.
-        </Note>
-        {consulta.error ? <div className='error-message'>{consulta.error}</div> : null}
-        {accesos.length ? (
-          <table className='data'>
-            <thead>
-              <tr><th>Sujeto</th><th style={{ width: 130 }}>Nivel</th></tr>
-            </thead>
-            <tbody>
-              {accesos.map((acceso) => (
-                <tr key={`${acceso.tipoSujeto}-${acceso.sujetoId}`}>
-                  <td>{acceso.tipoSujeto === 'ROL' ? 'Rol' : 'Área'} · <strong>{nombreDe(acceso)}</strong></td>
-                  <td><span className='badge azul'>{NOMBRE_NIVEL[acceso.nivel] ?? acceso.nivel}</span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <div className='empty'>
-            {consulta.cargando ? 'Consultando los accesos…' : 'Solo el área dueña y quien administra el expediente entran a esta carpeta.'}
-          </div>
-        )}
+    <section className="expediente-accesos" aria-labelledby="accesos-carpeta">
+      <div className="row between">
+        <h4 id="accesos-carpeta"><IconEscudo size={17} /> Accesos</h4>
+        {onEditar ? (
+          <button className="btn ghost sm" type="button" onClick={onEditar}>Editar accesos</button>
+        ) : null}
       </div>
-    </Card>
+      {!puedeConsultar ? (
+        <p className="muted small">Quien administra la carpeta puede consultar sus accesos.</p>
+      ) : consulta.cargando ? (
+        <p className="muted small" role="status">Consultando accesos…</p>
+      ) : consulta.error ? (
+        <p className="error-message" role="alert">{consulta.error}</p>
+      ) : accesos.length ? (
+        <ul className="expediente-accesos-lista">
+          {accesos.map((acceso) => (
+            <li key={`${acceso.tipoSujeto}-${acceso.sujetoId}`}>
+              <div>
+                <strong>{nombreDe(acceso)}</strong>
+                <span>{acceso.tipoSujeto === 'ROL' ? 'Rol' : 'Área'}</span>
+              </div>
+              <span className="badge azul">{NOMBRE_NIVEL[acceso.nivel] ?? acceso.nivel}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted small">Sin accesos adicionales en esta carpeta.</p>
+      )}
+    </section>
   )
 }
 
@@ -82,7 +84,7 @@ function Rama({ nodo, nivel, seleccionada, onSeleccionar }) {
         type="button"
         className={`arbol-nodo${seleccionada === nodo.id ? ' activo' : ''}`}
         aria-pressed={seleccionada === nodo.id}
-        style={{ paddingLeft: `${10 + nivel * 16}px` }}
+        style={{ '--nivel': nivel }}
         onClick={() => onSeleccionar(nodo.id)}
       >
         <IconCarpeta size={15} />
@@ -351,12 +353,13 @@ export default function Expediente() {
   const [modal, setModal] = useState(null)
   const [aviso, setAviso] = useState(null)
 
-  const [vista, setVista] = useState('Carpetas')
+  const [revisionAccesos, setRevisionAccesos] = useState(0)
+  const [vista, setVista] = useState('Árbol y resumen')
   const raices = arbol.datos ?? []
   const indice = useMemo(() => indexarCarpetas(raices), [raices])
   const carpeta = indice.get(seleccionada) ?? raices[0] ?? null
   const administra = puede('expediente:administrar')
-  const carga = puede('expediente:cargar') || administra
+  const puedeAnadirDocumento = (puede('expediente:cargar') || administra) && carpeta?.nivel !== 'VER'
 
   async function desactivar() {
     setAviso(null)
@@ -394,74 +397,72 @@ export default function Expediente() {
       ) : null}
 
       <nav className="expediente-vistas" aria-label="Vistas del expediente">
-        {['Carpetas', 'Radicados', 'Documentos', 'Accesos'].map((nombre) => <button key={nombre} aria-pressed={vista === nombre} className={vista === nombre ? 'btn' : 'btn secondary'} onClick={() => setVista(nombre)}>{nombre}</button>)}
+        {['Árbol y resumen', 'Radicados', 'Documentos'].map((nombre) => (
+          <button key={nombre} type="button" aria-pressed={vista === nombre} onClick={() => setVista(nombre)}>
+            {nombre}
+          </button>
+        ))}
       </nav>
-      {vista === 'Carpetas' && <div className="grid expediente-cabecera mt-16">
-        <Card title="Árbol del expediente" icono={<IconCarpeta size={17} />} className="expediente-arbol" tight>
-          {arbol.cargando ? <div className="empty">Cargando las carpetas…</div> : null}
-          {!arbol.cargando && !raices.length ? (
-            <div className="empty">
-              No hay carpetas a la vista. {administra ? 'Crea la carpeta raíz de un área para empezar.' : 'Pide acceso al administrador del expediente.'}
-            </div>
-          ) : null}
-          {raices.length ? (
-            <ul className="arbol">
-              {raices.map((nodo) => (
-                <Rama key={nodo.id} nodo={nodo} nivel={0} seleccionada={carpeta?.id} onSeleccionar={setSeleccionada} />
-              ))}
-            </ul>
-          ) : null}
-        </Card>
-
-        {carpeta ? (
-          <Card
-            title={carpeta.nombre}
-            className="expediente-carpeta"
-            sub={carpeta.ruta}
-            actions={[
-              carga && carpeta.nivel !== 'VER' ? (
-                <button key="d" className="btn secondary sm" type="button" onClick={() => setModal({ tipo: 'documento' })}>
-                  <IconArchivo size={15} /> Documento
-                </button>
-              ) : null,
-              administra ? (
-                <button key="s" className="btn secondary sm" type="button" onClick={() => setModal({ tipo: 'carpeta', padre: carpeta })}>
-                  <IconMas size={15} /> Subcarpeta
-                </button>
-              ) : null,
-              administra ? (
-                <button key="a" className="btn ghost sm" type="button" onClick={() => setModal({ tipo: 'accesos' })}>
-                  Accesos
-                </button>
-              ) : null,
-            ]}
-          >
-            <KV items={[
-              { k: 'Nivel', v: NOMBRE_NIVEL[carpeta.nivel] ?? carpeta.nivel },
-              { k: 'Tipo de expediente', v: carpeta.tipoExpediente ?? '—' },
-              { k: 'Subcarpetas', v: carpeta.carpetas.length },
-              { k: 'Radicados archivados', v: carpeta.radicados.length },
-            ]} />
-
-            {administra ? (
-              <div className="row" style={{ marginTop: 12 }}>
-                <button
-                  className="btn ghost sm"
-                  type="button"
-                  onClick={() => setModal({ tipo: 'editar', carpeta })}
-                >
-                  Renombrar
-                </button>
-                <button className="btn ghost sm danger" type="button" onClick={desactivar}>
-                  Desactivar carpeta
-                </button>
+      {vista === 'Árbol y resumen' ? (
+        <div className="grid expediente-cabecera mt-16">
+          <Card title="Árbol del expediente" icono={<IconCarpeta size={17} />} className="expediente-arbol" tight>
+            {arbol.cargando ? <div className="empty">Cargando las carpetas…</div> : null}
+            {!arbol.cargando && !raices.length ? (
+              <div className="empty">
+                No hay carpetas a la vista. {administra ? 'Crea la carpeta raíz de un área para empezar.' : 'Pide acceso al administrador del expediente.'}
               </div>
             ) : null}
+            {raices.length ? (
+              <ul className="arbol">
+                {raices.map((nodo) => (
+                  <Rama key={nodo.id} nodo={nodo} nivel={0} seleccionada={carpeta?.id} onSeleccionar={setSeleccionada} />
+                ))}
+              </ul>
+            ) : null}
           </Card>
-        ) : (
-          <Card><div className="empty">Elige una carpeta del árbol para ver su contenido.</div></Card>
-        )}
-      </div>}
+
+          {carpeta ? (
+            <Card title={carpeta.nombre} sub={carpeta.ruta} className="expediente-carpeta">
+                {puedeAnadirDocumento || administra ? (
+                <div className="expediente-acciones">
+                  {puedeAnadirDocumento ? (
+                    <button className="expediente-accion expediente-accion-documento" type="button"
+                      onClick={() => setModal({ tipo: 'documento' })}>
+                      <span className="expediente-accion-icono"><IconArchivo size={19} /></span>
+                      <strong>Añadir documento</strong>
+                      <IconMas size={17} />
+                    </button>
+                  ) : null}
+                  {administra ? (
+                    <button className="expediente-accion" type="button"
+                      onClick={() => setModal({ tipo: 'carpeta', padre: carpeta })}>
+                      <span className="expediente-accion-icono"><IconCarpeta size={19} /></span>
+                      <strong>Añadir subcarpeta</strong>
+                      <IconMas size={17} />
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+
+              <AccesosCarpeta key={carpeta.id} carpeta={carpeta} revision={revisionAccesos}
+                roles={roles.datos ?? []} areas={areas.datos ?? []}
+                puedeConsultar={administra || carpeta.nivel === 'ADMINISTRAR'}
+                onEditar={administra ? () => setModal({ tipo: 'accesos' }) : undefined} />
+
+              {administra ? (
+                <div className="row expediente-gestion">
+                  <button className="btn ghost sm" type="button" onClick={() => setModal({ tipo: 'editar', carpeta })}>
+                    Renombrar
+                  </button>
+                  <button className="btn ghost sm danger" type="button" onClick={desactivar}>
+                    Desactivar carpeta
+                  </button>
+                </div>
+              ) : null}
+            </Card>
+          ) : null}
+        </div>
+      ) : null}
 
       {carpeta && ['Radicados', 'Documentos'].includes(vista) ? (
         <div className="stack mt-16"><strong>{carpeta.ruta}</strong>
@@ -471,7 +472,7 @@ export default function Expediente() {
                 {(filas) => (
                   <table className="data">
                     <thead>
-                      <tr><th>Radicado</th><th>Asunto</th><th>Estado</th></tr>
+                      <tr><th>Radicado</th><th>Asunto</th><th>Estado</th><th style={{ textAlign: 'right' }}>Acciones</th></tr>
                     </thead>
                     <tbody>
                       {filas.map((radicado) => (
@@ -479,6 +480,18 @@ export default function Expediente() {
                           <td><span className="code">{radicado.codigo}</span></td>
                           <td>{radicado.asunto}</td>
                           <td className="muted">{radicado.estado}</td>
+                          <td>
+                            <div className="td-actions">
+                              <button className="btn ghost sm" type="button" onClick={() => setModal({
+                                tipo: 'archivos',
+                                id: radicado.id,
+                                titulo: `${radicado.codigo} · ${radicado.asunto}`,
+                                listar: listarAnexosDeRadicadoArchivado,
+                              })}>
+                                <IconOjo size={15} /> Ver archivos
+                              </button>
+                            </div>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -492,7 +505,7 @@ export default function Expediente() {
                 {(filas) => (
                   <table className="data">
                     <thead>
-                      <tr><th>Consecutivo</th><th>Título</th><th>Cargado</th></tr>
+                      <tr><th>Consecutivo</th><th>Título</th><th>Cargado</th><th style={{ textAlign: 'right' }}>Acciones</th></tr>
                     </thead>
                     <tbody>
                       {filas.map((documento) => (
@@ -503,6 +516,18 @@ export default function Expediente() {
                             {documento.descripcion ? <span className="cell-sub">{documento.descripcion}</span> : null}
                           </td>
                           <td className="muted">{formatearFecha(documento.cargadoEn)}</td>
+                          <td>
+                            <div className="td-actions">
+                              <button className="btn ghost sm" type="button" onClick={() => setModal({
+                                tipo: 'archivos',
+                                id: documento.id,
+                                titulo: documento.titulo,
+                                listar: listarAnexosDeExpediente,
+                              })}>
+                                <IconOjo size={15} /> Ver archivos
+                              </button>
+                            </div>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -511,16 +536,6 @@ export default function Expediente() {
               </TablaPaginada>
             ) : <div className="empty">Todavía no hay documentos en esta carpeta.</div>}
           </Card>}
-        </div>
-      ) : null}
-
-
-
-      {vista === 'Accesos' && carpeta ? (
-        <div className="mt-16">
-          <TabAccesos carpeta={carpeta} administra={administra}
-            roles={roles.datos ?? []} areas={areas.datos ?? []}
-            onEditar={() => setModal({ tipo: 'accesos' })} />
         </div>
       ) : null}
 
@@ -541,13 +556,27 @@ export default function Expediente() {
         />
       ) : null}
 
+      {modal?.tipo === 'archivos' ? (
+        <ModalArchivos
+          key={modal.id}
+          titulo={modal.titulo}
+          listar={() => modal.listar(modal.id)}
+          descargar={descargarAnexo}
+          onCerrar={() => setModal(null)}
+        />
+      ) : null}
+
       {modal?.tipo === 'accesos' ? (
         <ModalAccesos
           carpeta={carpeta}
           roles={roles.datos ?? []}
           areas={areas.datos ?? []}
           onCerrar={() => setModal(null)}
-          onGuardado={() => { setModal(null); arbol.recargar() }}
+          onGuardado={() => {
+            setModal(null)
+            arbol.recargar()
+            setRevisionAccesos((revision) => revision + 1)
+          }}
         />
       ) : null}
 

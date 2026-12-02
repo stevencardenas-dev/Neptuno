@@ -11,11 +11,10 @@ export const MAX_ARCHIVOS_POR_LOTE = 8;
  * extensión, MIME, tamaño y SHA-256.
  */
 export function crearServicioAnexos({ repo, almacen }) {
-  async function radicadoDe(radicadoId) {
+  async function radicadoParaCarga(radicadoId) {
     const estado = await repo.radicadoExiste(radicadoId);
     if (!estado) throw noEncontrado('El radicado no existe.');
     if (estado === 'ANULADO') throw conflicto('Un radicado anulado no admite anexos.');
-    return estado;
   }
 
   async function documentoDe(documentoId) {
@@ -78,14 +77,14 @@ export function crearServicioAnexos({ repo, almacen }) {
   return {
     /** HU-025, HU-026: cargar un archivo al radicado. */
     async cargar(actor, radicadoId, archivo) {
-      await radicadoDe(radicadoId);
+      await radicadoParaCarga(radicadoId);
       const [anexo] = await guardar(actor, [preparar({ radicadoId }, archivo)]);
       return anexo;
     },
 
     /** HU-027: varios archivos del radicado en una sola petición. */
     async cargarLote(actor, radicadoId, archivos) {
-      await radicadoDe(radicadoId);
+      await radicadoParaCarga(radicadoId);
       if (!Array.isArray(archivos) || archivos.length === 0) {
         throw reglaInvalida('Envía al menos un archivo.');
       }
@@ -102,7 +101,7 @@ export function crearServicioAnexos({ repo, almacen }) {
      * procedencia PLANTILLA, para distinguirlos de los cargados por una persona.
      */
     async cargarGenerados(actor, radicadoId, archivos, completar) {
-      await radicadoDe(radicadoId);
+      await radicadoParaCarga(radicadoId);
       if (!Array.isArray(archivos) || !archivos.length) throw reglaInvalida('No hay archivos generados que guardar.');
       const preparados = archivos.map((archivo) => preparar({ radicadoId }, archivo, 'PLANTILLA'));
       return guardar(actor, preparados, completar);
@@ -117,7 +116,7 @@ export function crearServicioAnexos({ repo, almacen }) {
 
     /** HU-027, HU-028: la lista incluye URL prefirmada cuando el almacén la ofrece. */
     async listar(radicadoId) {
-      await radicadoDe(radicadoId);
+      if (!(await repo.radicadoExiste(radicadoId))) throw noEncontrado('El radicado no existe.');
       return conUrl(await repo.listar(radicadoId));
     },
 
@@ -127,10 +126,11 @@ export function crearServicioAnexos({ repo, almacen }) {
     },
 
     /** HU-027, HU-028: metadatos y flujo de lectura del objeto. */
-    async descargar(anexoId) {
+    async descargar(anexoId, autorizar = async () => {}) {
       const anexo = await repo.obtener(anexoId);
       if (!anexo) throw noEncontrado('El anexo no existe.');
       if (anexo.eliminadoEn) throw noEncontrado('El anexo fue eliminado.');
+      await autorizar(anexo);
       try {
         return { anexo, flujo: await almacen.abrir(anexo.objetoClave) };
       } catch (error) {

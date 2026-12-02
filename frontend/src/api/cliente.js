@@ -179,10 +179,13 @@ export async function descargar(ruta, { base = BASE, metodo = 'GET', cuerpo } = 
     window.dispatchEvent(new Event(EVENTO_SESION_PERDIDA))
   }
   if (!respuesta.ok) {
+    const tipo = respuesta.headers.get('content-type') ?? ''
+    const datos = tipo.includes('application/json') ? await respuesta.json().catch(() => null) : null
     throw new ErrorApi({
       estado: respuesta.status,
-      codigo: 'DESCARGA',
-      mensaje: 'No se pudo descargar el archivo.',
+      codigo: datos?.codigo ?? 'DESCARGA',
+      mensaje: datos?.mensaje ?? 'No se pudo descargar el archivo.',
+      detalles: datos?.detalles,
     })
   }
 

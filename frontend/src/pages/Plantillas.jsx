@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Card, Modal, Note, PageHead } from '../components/ui.jsx'
 import { listarTiposDocumentales } from '../api/catalogos.js'
 import { usePeticion } from '../api/usePeticion.js'
-import { descargarVistaPreviaPlantilla } from '../api/plantillas.js'
 import {
   editarPlantilla,
   descargarPreviaPlantilla,
@@ -17,7 +16,9 @@ import {
 } from '../api/documentos.js'
 import { guardarArchivo } from '../util/archivos.js'
 import { formatearFecha } from '../util/formato.js'
-import { IconArchivo, IconDescargar, IconInfo, IconOjo, IconAdjuntar } from '../components/Icons.jsx'
+import {
+  IconAdjuntar, IconDescargar, IconEditarDocumento, IconInfo, IconOjo, IconOjoTachado, IconPapelera, IconReactivar,
+} from '../components/Icons.jsx'
 import { useSesion } from '../sesion/SesionProvider.jsx'
 
 /**
@@ -72,8 +73,12 @@ function VistaPrevia({ id, onCerrar }) {
       <section aria-label="Vista previa de plantilla">
         <header className="row between wrap">
           <h2 ref={encabezado} tabIndex={-1}>Vista previa {detalle.datos?.nombre ? `· ${detalle.datos.nombre}` : ''}</h2>
-          <div className="row"><button className="btn sm" disabled={!detalle.datos || descargando} onClick={descargar}>Descargar PDF</button>
-            <button className="btn secondary sm" onClick={onCerrar}>Cerrar</button></div>
+          <div className="row">
+            <button className="btn sm" type="button" disabled={!detalle.datos || descargando} onClick={descargar}>
+              <IconDescargar size={16} /> {descargando ? 'Generando…' : 'Descargar PDF'}
+            </button>
+            <button className="btn secondary sm" type="button" onClick={onCerrar}>Cerrar</button>
+          </div>
         </header>
         {detalle.error ? <p className="error-message" role="alert">{detalle.error}</p> : null}
         {errorPdf && <p role="alert" className="error-message">{errorPdf}</p>}
@@ -121,200 +126,166 @@ function VistaPrevia({ id, onCerrar }) {
   )
 }
 
-function ModalVariables({ plantillaId, onCerrar, onGuardado }) {
-  const detalle = usePeticion(() => obtenerPlantilla(plantillaId), [plantillaId])
-  const [cambios, setCambios] = useState(null)
-  const [error, setError] = useState(null)
-  const [guardando, setGuardando] = useState(false)
+const SECCIONES = [
+  { id: 'variables', nombre: 'Variables', guardar: 'Guardar variables' },
+  { id: 'origenes', nombre: 'Orígenes', guardar: 'Guardar orígenes' },
+  { id: 'tipos', nombre: 'Tipos documentales', guardar: 'Guardar tipos' },
+]
 
-  const originales = detalle.datos?.variables ?? []
-  const variables = cambios ?? originales
-
+function VariablesPlantilla({ variables, camposRadicado, editable, onChange }) {
   function editar(etiqueta, campo, valor) {
-    setCambios(variables.map((variable) => (
+    onChange(variables.map((variable) => (
       variable.etiqueta === etiqueta ? { ...variable, [campo]: valor } : variable
     )))
   }
 
-  async function guardar() {
-    setGuardando(true)
-    setError(null)
-    try {
-      await reemplazarVariablesDePlantilla(plantillaId, variables.map((variable) => ({
-        etiqueta: variable.etiqueta,
-        campoOrigen: variable.campoOrigen,
-        obligatoria: variable.obligatoria,
-      })))
-      onGuardado()
-    } catch (fallo) {
-      setError(fallo)
-    } finally {
-      setGuardando(false)
-    }
-  }
+  if (!variables.length) return <p className="empty">Esta plantilla no tiene variables.</p>
 
   return (
-    <Modal
-      open
-      title="Variables de la plantilla"
-      sub={detalle.datos?.nombre ?? 'Consultando…'}
-      onClose={onCerrar}
-      ancho="680px"
-      footer={[
-        <button key="c" className="btn secondary" type="button" onClick={onCerrar}>Cancelar</button>,
-        <button key="g" className="btn" type="button" disabled={guardando || !detalle.datos} onClick={guardar}>
-          {guardando ? 'Guardando…' : 'Guardar variables'}
-        </button>,
-      ]}
-    >
-      {detalle.cargando ? <p className="muted small">Consultando la plantilla…</p> : null}
-      {detalle.error ? <div className="error-message">{detalle.error}</div> : null}
-
-      {detalle.datos ? (
-        <div className="stack">
-          <Note icono={<IconInfo size={17} />}>
-            Cada variable corresponde a un marcador del DOCX. El campo de origen es el
-            metadato del radicado que la precarga al generar el documento.
-          </Note>
-          <TablaPaginada filas={variables} etiqueta="variables">
-            {(filas) => (
-              <table className="data">
-                <thead>
-                  <tr><th>Marcador</th><th>Campo del radicado</th><th>Obligatoria</th></tr>
-                </thead>
-                <tbody>
-                  {filas.map((variable) => (
-                    <tr key={variable.etiqueta}>
-                      <td><span className="code">{`{{${variable.etiqueta}}}`}</span></td>
-                      <td>
-                        <select
-                          aria-label={`Campo de ${variable.etiqueta}`}
-                          value={detalle.datos.camposRadicado.includes(variable.campoOrigen) ? variable.campoOrigen : ''}
-                          onChange={(e) => editar(variable.etiqueta, 'campoOrigen', e.target.value || 'manual')}
-                        >
-                          <option value="">Digitación manual</option>
-                          {detalle.datos.camposRadicado.map((campo) => <option key={campo} value={campo}>{campo}</option>)}
-                        </select>
-                      </td>
-                      <td>
-                        <input
-                          type="checkbox"
-                          aria-label={`${variable.etiqueta} obligatoria`}
-                          checked={variable.obligatoria}
-                          onChange={(e) => editar(variable.etiqueta, 'obligatoria', e.target.checked)}
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </TablaPaginada>
-            {!variables.length ? (
-              <div className="empty">El DOCX no tiene marcadores: agrega `{'{{campo}}'}` y vuelve a subirlo.</div>
-            ) : null}
-          {error ? <div className="error-message">{error.message}</div> : null}
-        </div>
-      ) : null}
-    </Modal>
+    <TablaPaginada filas={variables} etiqueta="variables">
+      {(filas) => (
+        <table className="data">
+          <thead>
+            <tr><th>Marcador</th><th>Campo del radicado</th><th>Obligatoria</th></tr>
+          </thead>
+          <tbody>
+            {filas.map((variable) => {
+              const campo = camposRadicado.includes(variable.campoOrigen) ? variable.campoOrigen : ''
+              return (
+                <tr key={variable.etiqueta}>
+                  <td><span className="code">{`{{${variable.etiqueta}}}`}</span></td>
+                  <td>{editable ? (
+                    <select aria-label={`Campo de ${variable.etiqueta}`} value={campo}
+                      onChange={(e) => editar(variable.etiqueta, 'campoOrigen', e.target.value || 'manual')}>
+                      <option value="">Digitación manual</option>
+                      {camposRadicado.map((opcion) => <option key={opcion}>{opcion}</option>)}
+                    </select>
+                  ) : campo || 'Digitación manual'}</td>
+                  <td>{editable ? (
+                    <input type="checkbox" aria-label={`${variable.etiqueta} obligatoria`} checked={variable.obligatoria}
+                      onChange={(e) => editar(variable.etiqueta, 'obligatoria', e.target.checked)} />
+                  ) : variable.obligatoria ? 'Sí' : 'No'}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      )}
+    </TablaPaginada>
   )
 }
 
-function ModalOrigenes({ plantilla, onCerrar, onGuardado }) {
-  const [origenes, setOrigenes] = useState(plantilla.origenes ?? [])
-  const [error, setError] = useState(null)
+function ModalInformacion({ plantilla, administra, onCerrar, onGuardado }) {
+  const [seccion, setSeccion] = useState('variables')
+  const [cambios, setCambios] = useState({})
+  const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
+  const [guardado, setGuardado] = useState('')
+  const detalle = usePeticion(() => obtenerPlantilla(plantilla.id), [plantilla.id])
+  const catalogo = usePeticion(listarTiposDocumentales, [])
+  const variables = cambios.variables ?? detalle.datos?.variables ?? []
+  const origenes = cambios.origenes ?? plantilla.origenes ?? []
+  const tipos = cambios.tipos ?? plantilla.tipoDocumentalIds ?? []
+  const tiposVisibles = (catalogo.datos ?? []).filter((tipo) => (
+    tipos.includes(tipo.id) || administra && tipo.estado === 'ACTIVO'
+  ))
+  const opcionesOrigen = administra ? ORIGENES : ORIGENES.filter(({ valor }) => origenes.includes(valor))
 
-  function alternar(valor) {
-    setOrigenes((actuales) => (
-      actuales.includes(valor) ? actuales.filter((origen) => origen !== valor) : [...actuales, valor]
-    ))
+  function cambiar(valores) {
+    setCambios((actuales) => ({ ...actuales, [seccion]: valores }))
+    setGuardado('')
+  }
+
+  function alternar(valores, id, marcado) {
+    cambiar(marcado ? [...valores, id] : valores.filter((valor) => valor !== id))
   }
 
   async function guardar() {
     setGuardando(true)
-    setError(null)
+    setError('')
     try {
-      await reemplazarOrigenesDePlantilla(plantilla.id, origenes)
+      if (seccion === 'variables') {
+        await reemplazarVariablesDePlantilla(plantilla.id, variables.map(
+          ({ etiqueta, campoOrigen, obligatoria }) => ({ etiqueta, campoOrigen, obligatoria }),
+        ))
+      } else if (seccion === 'origenes') {
+        await reemplazarOrigenesDePlantilla(plantilla.id, origenes)
+      } else {
+        await reemplazarTiposDePlantilla(plantilla.id, tipos)
+      }
+      setGuardado('Cambios guardados.')
       onGuardado()
     } catch (fallo) {
-      setError(fallo)
+      setError(fallo.message)
     } finally {
       setGuardando(false)
     }
   }
 
-  return (
-    <Modal
-      open
-      title="Orígenes de la plantilla"
-      sub={plantilla.nombre}
-      onClose={onCerrar}
-      footer={[
-        <button key="c" className="btn secondary" type="button" onClick={onCerrar}>Cancelar</button>,
-        <button key="g" className="btn" type="button" disabled={guardando || !origenes.length} onClick={guardar}>
-          {guardando ? 'Guardando…' : 'Guardar'}
-        </button>,
-      ]}
-    >
-      <div className="stack">
-        <p className="muted small">
-          La plantilla solo se puede usar con radicados de los orígenes marcados. Recibido
-          no se admite: una plantilla no se aplica a correspondencia que ya llegó.
-        </p>
-        <div className="opciones">
-          {ORIGENES.map((origen) => (
-            <label key={origen.valor} className="check">
-              <input type="checkbox" checked={origenes.includes(origen.valor)} onChange={() => alternar(origen.valor)} />
-              <span>{origen.etiqueta}</span>
-            </label>
-          ))}
-        </div>
-        {error ? <div className="error-message">{error.message}</div> : null}
-      </div>
-    </Modal>
-  )
-}
-
-function ModalTipos({ plantilla, onCerrar, onGuardado }) {
-  const tipos = usePeticion(() => listarTiposDocumentales(), [])
-  const [seleccion, setSeleccion] = useState(plantilla.tipoDocumentalIds)
-  const [error, setError] = useState(null)
-  const [guardando, setGuardando] = useState(false)
-  const lista = (tipos.datos ?? []).filter((tipo) => tipo.estado === 'ACTIVO' || seleccion.includes(tipo.id))
-
-  async function guardar() {
-    setGuardando(true)
-    setError(null)
-    try {
-      await reemplazarTiposDePlantilla(plantilla.id, seleccion)
-      onGuardado()
-    } catch (fallo) {
-      setError(fallo)
-    } finally {
-      setGuardando(false)
-    }
-  }
+  const puedeGuardar = seccion === 'variables' ? Boolean(detalle.datos)
+    : seccion === 'origenes' ? origenes.length > 0 : Boolean(catalogo.datos) && !catalogo.error
+  const etiquetaGuardar = SECCIONES.find(({ id }) => id === seccion).guardar
 
   return (
-    <Modal open title="Tipos documentales de la plantilla" sub={plantilla.nombre} onClose={onCerrar} footer={[
-      <button key="c" className="btn secondary" type="button" onClick={onCerrar}>Cancelar</button>,
-      <button key="g" className="btn" type="button" disabled={guardando || !tipos.datos || Boolean(tipos.error)} onClick={guardar}>
-        {guardando ? 'Guardando…' : 'Guardar tipos'}
-      </button>,
+    <Modal open title="Información de la plantilla" sub={plantilla.nombre} onClose={onCerrar} ancho="680px" footer={[
+      <button key="c" className="btn secondary" type="button" onClick={onCerrar}>Cerrar</button>,
+      administra ? (
+        <button key="g" className="btn" type="button" disabled={guardando || !puedeGuardar} onClick={guardar}>
+          {guardando ? 'Guardando…' : etiquetaGuardar}
+        </button>
+      ) : null,
     ]}>
-      <p className="hint">Vincula los tipos con los que se podrá generar un documento. Una plantilla sin tipos asignados queda fuera del selector.</p>
-      {tipos.cargando ? <p className="hint">Consultando tipos documentales…</p> : null}
-      {tipos.error || error ? <p className="error-message">{tipos.error || error.message}</p> : null}
-      <div className="opciones" role="group" aria-label="Tipos documentales de la plantilla">
-        {lista.map((tipo) => (
-          <label className="check" key={tipo.id}>
-            <input type="checkbox" checked={seleccion.includes(tipo.id)} onChange={(e) => {
-              setSeleccion(e.target.checked ? [...seleccion, tipo.id] : seleccion.filter((id) => id !== tipo.id))
-            }} />
-            {tipo.nombre}{tipo.estado === 'ACTIVO' ? '' : ' · inactivo'}
-          </label>
-        ))}
+      <div className="stack">
+        <nav className="tabs plantilla-secciones" aria-label="Secciones de información">
+          {SECCIONES.map(({ id, nombre }) => (
+            <button key={id} type="button" aria-pressed={seccion === id} disabled={guardando}
+              onClick={() => { setSeccion(id); setError(''); setGuardado('') }}>{nombre}</button>
+          ))}
+        </nav>
+
+        {seccion === 'variables' ? (
+          <>
+            {detalle.cargando ? <p role="status">Consultando variables…</p> : null}
+            {detalle.error ? <p className="error-message" role="alert">{detalle.error}</p> : null}
+            {detalle.datos ? (
+              <VariablesPlantilla variables={variables} camposRadicado={detalle.datos.camposRadicado}
+                editable={administra && !guardando} onChange={cambiar} />
+            ) : null}
+          </>
+        ) : null}
+
+        {seccion === 'origenes' ? (
+          <div className="opciones" role="group" aria-label="Orígenes admitidos">
+            {opcionesOrigen.map(({ valor, etiqueta }) => administra ? (
+              <label key={valor} className="check">
+                <input type="checkbox" checked={origenes.includes(valor)} disabled={guardando}
+                  onChange={(e) => alternar(origenes, valor, e.target.checked)} />
+                {etiqueta}
+              </label>
+            ) : <span className="badge azul" key={valor}>{etiqueta}</span>)}
+            {!opcionesOrigen.length ? <p className="muted small">Sin orígenes asignados.</p> : null}
+          </div>
+        ) : null}
+
+        {seccion === 'tipos' ? (
+          <>
+            {catalogo.cargando ? <p role="status">Consultando tipos documentales…</p> : null}
+            {catalogo.error ? <p className="error-message" role="alert">{catalogo.error}</p> : null}
+            {catalogo.datos && !tiposVisibles.length ? <p className="muted small">Sin tipos documentales asignados.</p> : null}
+            <div className="opciones" role="group" aria-label="Tipos documentales compatibles">
+              {tiposVisibles.map((tipo) => administra ? (
+                <label className="check" key={tipo.id}>
+                  <input type="checkbox" checked={tipos.includes(tipo.id)} disabled={guardando}
+                    onChange={(e) => alternar(tipos, tipo.id, e.target.checked)} />
+                  {tipo.nombre}{tipo.estado === 'ACTIVO' ? '' : ' · inactivo'}
+                </label>
+              ) : <span className="badge azul" key={tipo.id}>{tipo.nombre}</span>)}
+            </div>
+          </>
+        ) : null}
+
+        {error ? <p className="error-message" role="alert">{error}</p> : null}
+        {guardado ? <p className="aviso-ok" role="status">{guardado}</p> : null}
       </div>
     </Modal>
   )
@@ -376,7 +347,6 @@ export default function Plantillas() {
   const [modal, setModal] = useState(null)
   const [vista, setVista] = useState(null)
   const [subiendo, setSubiendo] = useState(false)
-  const [descargando, setDescargando] = useState('')
   const [error, setError] = useState(null)
 
   const plantillas = lista.datos ?? []
@@ -394,27 +364,6 @@ export default function Plantillas() {
     } finally {
       setSubiendo(false)
       evento.target.value = ''
-    }
-  }
-
-  /** La maqueta con los campos de muestra, para revisarla sin abrir Word. */
-  async function descargarPdf(plantilla) {
-    setDescargando(plantilla.id)
-    setError(null)
-    try {
-      const { blob } = await descargarVistaPreviaPlantilla(plantilla.id)
-      const url = URL.createObjectURL(blob)
-      const enlace = document.createElement('a')
-      enlace.href = url
-      enlace.download = `${plantilla.nombre}.pdf`
-      document.body.append(enlace)
-      enlace.click()
-      enlace.remove()
-      URL.revokeObjectURL(url)
-    } catch (fallo) {
-      setError(fallo)
-    } finally {
-      setDescargando('')
     }
   }
 
@@ -451,9 +400,6 @@ export default function Plantillas() {
               <thead>
                 <tr>
                   <th>Plantilla</th>
-                  <th>Variables</th>
-                  <th>Orígenes</th>
-                  <th>Tipos</th>
                   <th>Estado</th>
                   <th style={{ textAlign: 'right' }}>Acciones</th>
                 </tr>
@@ -467,42 +413,37 @@ export default function Plantillas() {
                         {plantilla.descripcion ?? `Versión ${plantilla.version} · ${formatearFecha(plantilla.creadoEn)}`}
                       </span>
                     </td>
-                    <td className="muted">{plantilla.variables ?? 0}</td>
-                    <td className="muted">{(plantilla.origenes ?? []).join(' · ') || '—'}</td>
-                    <td className="muted">{plantilla.tipoDocumentalIds.length || 'Sin configurar'}</td>
                     <td>
                       <span className={`badge ${plantilla.estado === 'ACTIVA' ? 'verde' : 'gris'}`}>
                         {plantilla.estado === 'ACTIVA' ? 'Activa' : 'Inactiva'}
                       </span>
                     </td>
                     <td>
-                      <div className="td-actions">
-                        <button className="btn ghost sm" type="button" aria-expanded={vista === plantilla.id}
+                      <div className="td-actions plantilla-acciones">
+                        <button className="btn ghost sm" type="button" onClick={() => setModal({ tipo: 'informacion', plantilla })}>
+                          <IconInfo size={16} /> Ver información
+                        </button>
+                        <button className="icon-btn" type="button"
+                          aria-label={vista === plantilla.id ? 'Ocultar vista previa' : 'Vista previa'}
+                          title={vista === plantilla.id ? 'Ocultar vista previa' : 'Vista previa'}
+                          aria-expanded={vista === plantilla.id}
                           onClick={() => setVista(vista === plantilla.id ? null : plantilla.id)}>
-                          <IconOjo size={15} /> {vista === plantilla.id ? 'Ocultar vista previa' : 'Vista previa'}
+                          {vista === plantilla.id ? <IconOjoTachado size={18} /> : <IconOjo size={18} />}
                         </button>
-                        <button className="btn ghost sm" type="button" disabled={descargando === plantilla.id}
-                          title="Descargar la maqueta en PDF con los campos de muestra"
-                          onClick={() => descargarPdf(plantilla)}>
-                          <IconDescargar size={15} /> {descargando === plantilla.id ? 'Generando…' : 'PDF'}
-                        </button>
-                        {administra ? <>
-                        <button className="btn ghost sm" type="button" onClick={() => setModal({ tipo: 'variables', id: plantilla.id })}>
-                          Variables
-                        </button>
-                        <button className="btn ghost sm" type="button" onClick={() => setModal({ tipo: 'origenes', plantilla })}>
-                          Orígenes
-                        </button>
-                        <button className="btn ghost sm" type="button" onClick={() => setModal({ tipo: 'tipos', plantilla })}>
-                          Tipos
-                        </button>
-                        <button className="btn ghost sm" type="button" onClick={() => setModal({ tipo: 'editar', plantilla })}>
-                          Editar
-                        </button>
-                        <button className="btn ghost sm" type="button" onClick={() => alternarEstado(plantilla)}>
-                          {plantilla.estado === 'ACTIVA' ? 'Desactivar' : 'Activar'}
-                        </button>
-                        </> : null}
+                        {administra ? (
+                          <>
+                            <button className="icon-btn" type="button" aria-label="Editar plantilla" title="Editar plantilla"
+                              onClick={() => setModal({ tipo: 'editar', plantilla })}>
+                              <IconEditarDocumento size={18} />
+                            </button>
+                            <button className={`icon-btn${plantilla.estado === 'ACTIVA' ? ' plantilla-desactivar' : ''}`}
+                              type="button" aria-label={plantilla.estado === 'ACTIVA' ? 'Desactivar plantilla' : 'Activar plantilla'}
+                              title={plantilla.estado === 'ACTIVA' ? 'Desactivar plantilla' : 'Activar plantilla'}
+                              onClick={() => alternarEstado(plantilla)}>
+                              {plantilla.estado === 'ACTIVA' ? <IconPapelera size={18} /> : <IconReactivar size={18} />}
+                            </button>
+                          </>
+                        ) : null}
                       </div>
                     </td>
                   </tr>
@@ -530,28 +471,9 @@ export default function Plantillas() {
         </Note>
       </div>
 
-      {modal?.tipo === 'variables' ? (
-        <ModalVariables
-          plantillaId={modal.id}
-          onCerrar={() => setModal(null)}
-          onGuardado={() => { setModal(null); lista.recargar() }}
-        />
-      ) : null}
-
-      {modal?.tipo === 'origenes' ? (
-        <ModalOrigenes
-          plantilla={modal.plantilla}
-          onCerrar={() => setModal(null)}
-          onGuardado={() => { setModal(null); lista.recargar() }}
-        />
-      ) : null}
-
-      {modal?.tipo === 'tipos' ? (
-        <ModalTipos
-          plantilla={modal.plantilla}
-          onCerrar={() => setModal(null)}
-          onGuardado={() => { setModal(null); lista.recargar() }}
-        />
+      {modal?.tipo === 'informacion' ? (
+        <ModalInformacion plantilla={modal.plantilla} administra={administra}
+          onCerrar={() => setModal(null)} onGuardado={lista.recargar} />
       ) : null}
 
       {modal?.tipo === 'editar' ? (

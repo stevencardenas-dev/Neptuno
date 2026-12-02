@@ -92,6 +92,32 @@ describe('radicación con flujo de trabajo', () => {
     });
   });
 
+  it('envía el intervalo de fechas y horas al iniciar el trámite desde Radicación', async () => {
+    falloInicio = false;
+    const plazo = {
+      desde: new Date(Date.now() + 12_000).toISOString(),
+      hasta: new Date(Date.now() + 2 * 86_400_000 + 34_000).toISOString(),
+    };
+    const { estado } = await radicar({ flujoId: FLUJO, plazo });
+    assert.equal(estado, 201);
+    assert.deepEqual(iniciados[0].plazo, plazo);
+  });
+
+  it('rechaza el plazo sin flujo, invertido o ya vencido', async () => {
+    const antes = new Date(Date.now() - 60_000).toISOString();
+    const despues = new Date(Date.now() + 60_000).toISOString();
+    for (const [datos, mensaje] of [
+      [{ plazo: { desde: antes, hasta: despues } }, /Selecciona un flujo/],
+      [{ flujoId: FLUJO, plazo: { desde: despues, hasta: antes } }, /posterior al inicio/],
+      [{ flujoId: FLUJO, plazo: { desde: new Date(Date.now() - 120_000).toISOString(), hasta: antes } }, /posterior a la hora actual/],
+    ]) {
+      const { estado, cuerpo: error } = await radicar(datos);
+      assert.equal(estado, 400);
+      assert.match(error.mensaje, mensaje);
+      assert.equal(iniciados.length, 0);
+    }
+  });
+
   it('rechaza un flujo que no atiende el tipo documental y no crea el radicado', async () => {
     falloInicio = false;
     const { estado, cuerpo: error } = await radicar({ flujoId: OTRO_FLUJO });

@@ -167,7 +167,25 @@ test('al iniciar se usan los datos del radicado leídos de documentos y se avisa
   assert.equal(creados[0].radicadoAsunto, 'Solicitud de compra');
   assert.equal(creados[0].versionId, VERSION);
   assert.equal(creados[0].estadoInicial.id, PASO_INICIAL);
+  assert.equal(creados[0].slaGlobal, 60);
+  assert.equal(creados[0].plazo, undefined);
   assert.deepEqual(avisos, [{ estado: 'EN_TRAMITE', archivo: { carpetaId: CARPETA, version: 4 } }]);
+});
+
+test('el trámite admite un plazo con segundos y rechaza un intervalo invertido o vencido', async () => {
+  const { servicio, creados } = escenario();
+  const desde = new Date(Date.now() - 60_000);
+  const hasta = new Date(desde.getTime() + 2 * 86_400_000 + 12_000);
+  const cuerpo = { radicadoId: RADICADO, flujoId: FLUJO };
+  await servicio.iniciar({ ...cuerpo, plazo: { desde: desde.toISOString(), hasta: hasta.toISOString() } }, actor);
+  assert.deepEqual(creados[0].plazo, { desde, hasta });
+  assert.equal(await estadoDe(servicio.iniciar({
+    ...cuerpo, plazo: { desde: hasta.toISOString(), hasta: desde.toISOString() },
+  }, actor)), 400);
+  assert.equal(await estadoDe(servicio.iniciar({
+    ...cuerpo, plazo: { desde: new Date(desde.getTime() - 60_000).toISOString(), hasta: desde.toISOString() },
+  }, actor)), 400);
+  assert.equal(creados.length, 1);
 });
 
 test('el flujo tiene que atender el tipo documental del radicado, no el del cuerpo', async () => {
