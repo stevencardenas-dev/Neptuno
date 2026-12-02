@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { ErrorApi, conflicto, noEncontrado, reglaInvalida } from '../errores.js';
-import { crearPdf, marcadoresDeDocx, renderizarDocx, textoDeDocx } from './documento.js';
+import { crearPdf, marcadoresDeDocx, paginasDeTexto, renderizarDocx, textoDeDocx } from './documento.js';
 import {
   CAMPOS_RADICADO,
   esquemaGenerar,
@@ -25,6 +25,15 @@ export function crearServicioPlantillas({ repo, anexos, almacen }) {
     const plantilla = await repo.obtener(id);
     if (!plantilla) throw noEncontrado('La plantilla no existe.');
     return plantilla;
+  }
+
+  async function leerOriginal(plantilla) {
+    try {
+      return await almacen.leer(plantilla.objetoClave);
+    } catch (error) {
+      console.error('No se pudo leer la plantilla de MinIO:', error.message);
+      throw ErrorAlmacen();
+    }
   }
 
   function variablesAutomaticas(marcadores) {
@@ -123,6 +132,17 @@ export function crearServicioPlantillas({ repo, anexos, almacen }) {
       return repo.reemplazarOrigenes(id, origenes, actor);
     },
 
+    /** Muestra el texto paginado del PDF y conserva los marcadores sin valor de ejemplo. */
+    async previsualizarCatalogo(plantillaId, cuerpo) {
+      const { datos } = validar(esquemaGenerar, { plantillaId, datos: cuerpo.datos ?? {} });
+      const plantilla = await exigirPlantilla(plantillaId);
+      const valores = Object.fromEntries(plantilla.variables
+        .filter(({ etiqueta }) => Object.hasOwn(datos, etiqueta) && String(datos[etiqueta]).trim())
+        .map(({ etiqueta }) => [etiqueta, datos[etiqueta]]));
+      const texto = await textoDeDocx(await leerOriginal(plantilla), valores);
+      return { paginas: paginasDeTexto(texto).map((lineas) => lineas.join('\n')) };
+    },
+
     /** HU-037: renderiza sin guardar, para que el radicador vea el documento antes de anexarlo. */
     async vistaPrevia(actor, plantillaId, cuerpo) {
       const { radicadoId, datos: datosRecibidos } = cuerpo;
@@ -136,10 +156,12 @@ export function crearServicioPlantillas({ repo, anexos, almacen }) {
         throw reglaInvalida(`La plantilla no está vinculada al origen ${radicado.origen} del radicado.`);
       }
 
-      const valores = {};
+      const valores = Object.create(null);
       const faltantes = [];
       for (const variable of plantilla.variables) {
-        const valor = datos[variable.etiqueta] ?? datos[variable.campoOrigen] ?? radicado[variable.campoOrigen];
+        const elegir = (clave) => Object.hasOwn(datos, clave) ? datos[clave] : undefined;
+        const valor = elegir(variable.etiqueta) ?? elegir(variable.campoOrigen)
+          ?? (Object.hasOwn(radicado, variable.campoOrigen) ? radicado[variable.campoOrigen] : undefined);
         if (valor === undefined || valor === null || String(valor).trim() === '') {
           if (variable.obligatoria) faltantes.push(variable.etiqueta);
           else valores[variable.etiqueta] = '';
@@ -151,14 +173,7 @@ export function crearServicioPlantillas({ repo, anexos, almacen }) {
         throw reglaInvalida('Faltan datos para generar el documento.', faltantes.map((etiqueta) => `{{${etiqueta}}}`));
       }
 
-      let original;
-      try {
-        original = await almacen.leer(plantilla.objetoClave);
-      } catch (error) {
-        console.error('No se pudo leer la plantilla de MinIO:', error.message);
-        throw ErrorAlmacen();
-      }
-      const docx = await renderizarDocx(original, valores);
+      const docx = await renderizarDocx(await leerOriginal(plantilla), valores);
       const pdf = crearPdf(await textoDeDocx(docx), plantilla.nombre);
       return { plantilla, radicado, valores, docx, pdf };
     },

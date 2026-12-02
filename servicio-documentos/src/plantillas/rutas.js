@@ -66,6 +66,10 @@ export function crearRutasPlantillas(servicio) {
     res.json(await servicio.reemplazarOrigenes(req.actor, req.params.id, req.body));
   });
 
+  r.post('/plantillas/:id/vista-previa', requierePermiso('plantillas:usar', 'plantillas:administrar'), async (req, res) => {
+    res.json(await servicio.previsualizarCatalogo(req.params.id, req.body ?? {}));
+  });
+
   /** HU-037: vista previa: renderiza sin anexar ni crear registros. */
   r.post('/plantillas/:id/render', requierePermiso('plantillas:usar', 'plantillas:administrar'), async (req, res) => {
     const { pdf } = await servicio.vistaPrevia(req.actor, req.params.id, req.body ?? {});

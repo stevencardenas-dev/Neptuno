@@ -47,8 +47,8 @@ export function guardarProgramacionDeRespaldos(datos) {
 }
 
 /** HU-081: ejecuciones, de la más reciente a la más antigua. */
-export function listarRespaldos(limite = 25) {
-  return peticion('/respaldos', { parametros: { limite }, base: BASE_AUDITORIA })
+export function listarRespaldos(limite = 25, pagina) {
+  return peticion('/respaldos', { parametros: { limite, pagina }, base: BASE_AUDITORIA })
 }
 
 /** HU-081: lanzar una copia ahora. */
@@ -62,8 +62,8 @@ export function solicitarRestauracion(respaldoId, motivo) {
 }
 
 /** HU-082: solicitudes de restauración. */
-export function listarRestauraciones(limite = 25) {
-  return peticion('/restauraciones', { parametros: { limite }, base: BASE_AUDITORIA })
+export function listarRestauraciones(limite = 25, pagina) {
+  return peticion('/restauraciones', { parametros: { limite, pagina }, base: BASE_AUDITORIA })
 }
 
 /** HU-082: confirmar y ejecutar una restauración solicitada. */
@@ -82,11 +82,11 @@ export function capturarRendimiento() {
 }
 
 /** HU-084: capturas guardadas. */
-export function listarCapturasDeRendimiento(limite = 50) {
-  return peticion('/rendimiento/capturas', { parametros: { limite }, base: BASE_AUDITORIA })
+export function listarCapturasDeRendimiento(limite = 50, pagina) {
+  return peticion('/rendimiento/capturas', { parametros: { limite, pagina }, base: BASE_AUDITORIA })
 }
 
 /** HU-085: pruebas de carga ejecutadas y su resultado. */
-export function listarPruebasDeCarga(limite = 25) {
-  return peticion('/rendimiento/pruebas-carga', { parametros: { limite }, base: BASE_AUDITORIA })
+export function listarPruebasDeCarga(limite = 25, pagina) {
+  return peticion('/rendimiento/pruebas-carga', { parametros: { limite, pagina }, base: BASE_AUDITORIA })
 }

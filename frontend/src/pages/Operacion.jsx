@@ -1,3 +1,4 @@
+import { FILAS_POR_PAGINA, Paginacion, TablaPaginada } from '../components/Paginacion.jsx'
 import { useState } from 'react'
 import { BotonActualizar, Card, KV, Modal, Note, PageHead, Stat } from '../components/ui.jsx'
 import { usePeticion } from '../api/usePeticion.js'
@@ -194,8 +195,29 @@ function Programacion() {
   )
 }
 
+function usarListado(consulta, dependencias = []) {
+  const [pagina, setPagina] = useState(0)
+  const lista = usePeticion(() => consulta(FILAS_POR_PAGINA, pagina), [pagina, ...dependencias])
+  return { ...lista, pagina, setPagina }
+}
+
+function TablaDeOperacion({ lista, etiqueta, children }) {
+  return (
+    <>
+      <div className="table-wrap">{children(lista.datos?.contenido ?? [])}</div>
+      <Paginacion
+        pagina={lista.pagina}
+        hayMas={lista.datos?.hayMas ?? false}
+        onPagina={lista.setPagina}
+        cargando={lista.cargando}
+        etiqueta={etiqueta}
+      />
+    </>
+  )
+}
+
 function Respaldos({ onRestaurar, onCambio }) {
-  const lista = usePeticion(() => listarRespaldos(25), [])
+  const lista = usarListado(listarRespaldos)
   const [ejecutando, setEjecutando] = useState(false)
   const [error, setError] = useState(null)
 
@@ -206,6 +228,7 @@ function Respaldos({ onRestaurar, onCambio }) {
     setError(null)
     try {
       await ejecutarRespaldo()
+      lista.setPagina(0)
       lista.recargar()
       onCambio()
     } catch (fallo) {
@@ -218,7 +241,7 @@ function Respaldos({ onRestaurar, onCambio }) {
   return (
     <div className="stack">
       <div className="row between">
-        <span className="muted small">{respaldos.length} ejecuciones registradas</span>
+        <span className="muted small">Historial de ejecuciones</span>
         <button className="btn secondary sm" type="button" disabled={ejecutando} onClick={respaldar}>
           {ejecutando ? 'Copiando…' : 'Respaldar ahora'}
         </button>
@@ -227,48 +250,50 @@ function Respaldos({ onRestaurar, onCambio }) {
       {error ? <div className="error-message">{error.message}</div> : null}
       {lista.error ? <div className="error-message">{lista.error}</div> : null}
 
-      <div className="table-wrap">
-        <table className="data">
-          <thead>
-            <tr><th>Inicio</th><th>Estado</th><th>Bases</th><th>Tamaño</th><th style={{ textAlign: 'right' }}>Acciones</th></tr>
-          </thead>
-          <tbody>
-            {respaldos.map((respaldo) => (
-              <tr key={respaldo.id}>
-                <td>
-                  {formatearFecha(respaldo.iniciadoEn)}
-                  <span className="cell-sub">
-                    {respaldo.programacionId ? 'Programada' : 'Manual'}
-                    {respaldo.finalizadoEn ? ` · terminó ${formatearFechaHora(respaldo.finalizadoEn)}` : ''}
-                  </span>
-                </td>
-                <td>
-                  <span className={`badge ${TONO_RESPALDO[respaldo.estado] ?? 'gris'}`}>{respaldo.estado}</span>
-                  {respaldo.mensajeError ? <span className="cell-sub">{respaldo.mensajeError}</span> : null}
-                </td>
-                <td className="muted">{(respaldo.basesIncluidas ?? []).join(', ') || '—'}</td>
-                <td className="muted">{respaldo.tamanoBytes ? tamanoLegible(respaldo.tamanoBytes) : '—'}</td>
-                <td>
-                  <div className="td-actions">
-                    {respaldo.estado === 'COMPLETADO' ? (
-                      <button className="btn ghost sm" type="button" onClick={() => onRestaurar(respaldo)}>
-                        Restaurar
-                      </button>
-                    ) : null}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <TablaDeOperacion lista={lista} etiqueta="respaldos">
+        {(filas) => (
+          <table className="data">
+            <thead>
+              <tr><th>Inicio</th><th>Estado</th><th>Bases</th><th>Tamaño</th><th style={{ textAlign: 'right' }}>Acciones</th></tr>
+            </thead>
+            <tbody>
+              {filas.map((respaldo) => (
+                <tr key={respaldo.id}>
+                  <td>
+                    {formatearFecha(respaldo.iniciadoEn)}
+                    <span className="cell-sub">
+                      {respaldo.programacionId ? 'Programada' : 'Manual'}
+                      {respaldo.finalizadoEn ? ` · terminó ${formatearFechaHora(respaldo.finalizadoEn)}` : ''}
+                    </span>
+                  </td>
+                  <td>
+                    <span className={`badge ${TONO_RESPALDO[respaldo.estado] ?? 'gris'}`}>{respaldo.estado}</span>
+                    {respaldo.mensajeError ? <span className="cell-sub">{respaldo.mensajeError}</span> : null}
+                  </td>
+                  <td className="muted">{(respaldo.basesIncluidas ?? []).join(', ') || '—'}</td>
+                  <td className="muted">{respaldo.tamanoBytes ? tamanoLegible(respaldo.tamanoBytes) : '—'}</td>
+                  <td>
+                    <div className="td-actions">
+                      {respaldo.estado === 'COMPLETADO' ? (
+                        <button className="btn ghost sm" type="button" onClick={() => onRestaurar(respaldo)}>
+                          Restaurar
+                        </button>
+                      ) : null}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </TablaDeOperacion>
         {!respaldos.length ? <div className="empty">Todavía no se ha ejecutado ninguna copia.</div> : null}
-      </div>
     </div>
   )
 }
 
 function Restauraciones({ version, onCambio }) {
-  const lista = usePeticion(() => listarRestauraciones(25), [version])
+  const lista = usarListado(listarRestauraciones, [version])
   const [ejecutando, setEjecutando] = useState('')
   const [error, setError] = useState(null)
   const restauraciones = lista.datos?.contenido ?? []
@@ -291,39 +316,41 @@ function Restauraciones({ version, onCambio }) {
     <div className="stack">
       {error ? <div className="error-message">{error.message}</div> : null}
       {lista.error ? <div className="error-message">{lista.error}</div> : null}
-      <div className="table-wrap">
-        <table className="data">
-          <thead>
-            <tr><th>Solicitada</th><th>Motivo</th><th>Estado</th><th style={{ textAlign: 'right' }}>Acciones</th></tr>
-          </thead>
-          <tbody>
-            {restauraciones.map((restauracion) => (
-              <tr key={restauracion.id}>
-                <td>
-                  {formatearFechaHora(restauracion.solicitadaEn)}
-                  <span className="cell-sub">Respaldo {restauracion.respaldoId.slice(0, 8)}</span>
-                </td>
-                <td>
-                  {restauracion.motivo}
-                  {restauracion.resultado ? <span className="cell-sub">{restauracion.resultado}</span> : null}
-                </td>
-                <td><span className={`badge ${TONO_RESTAURACION[restauracion.estado] ?? 'gris'}`}>{restauracion.estado}</span></td>
-                <td>
-                  <div className="td-actions">
-                    {restauracion.estado === 'SOLICITADA' ? (
-                      <button className="btn ghost sm" type="button" disabled={ejecutando === restauracion.id}
-                        onClick={() => confirmar(restauracion)}>
-                        {ejecutando === restauracion.id ? 'Restaurando…' : 'Confirmar y ejecutar'}
-                      </button>
-                    ) : null}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <TablaDeOperacion lista={lista} etiqueta="restauraciones">
+        {(filas) => (
+          <table className="data">
+            <thead>
+              <tr><th>Solicitada</th><th>Motivo</th><th>Estado</th><th style={{ textAlign: 'right' }}>Acciones</th></tr>
+            </thead>
+            <tbody>
+              {filas.map((restauracion) => (
+                <tr key={restauracion.id}>
+                  <td>
+                    {formatearFechaHora(restauracion.solicitadaEn)}
+                    <span className="cell-sub">Respaldo {restauracion.respaldoId.slice(0, 8)}</span>
+                  </td>
+                  <td>
+                    {restauracion.motivo}
+                    {restauracion.resultado ? <span className="cell-sub">{restauracion.resultado}</span> : null}
+                  </td>
+                  <td><span className={`badge ${TONO_RESTAURACION[restauracion.estado] ?? 'gris'}`}>{restauracion.estado}</span></td>
+                  <td>
+                    <div className="td-actions">
+                      {restauracion.estado === 'SOLICITADA' ? (
+                        <button className="btn ghost sm" type="button" disabled={ejecutando === restauracion.id}
+                          onClick={() => confirmar(restauracion)}>
+                          {ejecutando === restauracion.id ? 'Restaurando…' : 'Confirmar y ejecutar'}
+                        </button>
+                      ) : null}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </TablaDeOperacion>
         {!restauraciones.length ? <div className="empty">No hay restauraciones solicitadas.</div> : null}
-      </div>
       <span className="hint">Quien solicita una restauración no puede confirmarla: hace falta otra persona.</span>
     </div>
   )
@@ -331,8 +358,8 @@ function Restauraciones({ version, onCambio }) {
 
 function Rendimiento() {
   const vivo = usePeticion(resumenRendimiento, [])
-  const capturas = usePeticion(() => listarCapturasDeRendimiento(20), [])
-  const pruebas = usePeticion(() => listarPruebasDeCarga(20), [])
+  const capturas = usarListado(listarCapturasDeRendimiento)
+  const pruebas = usarListado(listarPruebasDeCarga)
   const [error, setError] = useState(null)
   const [guardando, setGuardando] = useState(false)
 
@@ -344,6 +371,7 @@ function Rendimiento() {
     setError(null)
     try {
       await capturarRendimiento()
+      capturas.setPagina(0)
       capturas.recargar()
     } catch (fallo) {
       setError(fallo)
@@ -374,50 +402,55 @@ function Rendimiento() {
       {error ? <div className="error-message">{error.message}</div> : null}
       {vivo.error ? <div className="error-message">{vivo.error}</div> : null}
 
-      <div className="table-wrap">
-        <table className="data">
-          <thead>
-            <tr><th>Ruta</th><th>Solicitudes</th><th>p50</th><th>p95</th><th>p99</th><th>¿Cumple?</th></tr>
-          </thead>
-          <tbody>
-            {mediciones.map((medicion) => (
-              <tr key={`${medicion.metodo} ${medicion.ruta}`}>
-                <td><span className="code">{medicion.metodo}</span> {medicion.ruta}</td>
-                <td className="muted">{medicion.solicitudes}</td>
-                <td className="muted">{medicion.p50Ms} ms</td>
-                <td><strong>{medicion.p95Ms} ms</strong></td>
-                <td className="muted">{medicion.p99Ms} ms</td>
-                <td><span className={`badge ${medicion.cumple ? 'verde' : 'rojo'}`}>{medicion.cumple ? 'Sí' : 'No'}</span></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!mediciones.length ? <div className="empty">Todavía no se ha medido ninguna solicitud en este proceso.</div> : null}
-      </div>
-
-      <div>
-        <h4 className="k" style={{ marginBottom: 8 }}>Pruebas de carga</h4>
-        <div className="table-wrap">
+      <TablaPaginada filas={mediciones} etiqueta="mediciones en vivo">
+        {(filas) => (
           <table className="data">
             <thead>
-              <tr><th>Escenario</th><th>Usuarios</th><th>Solicitudes</th><th>p95 / p99</th><th>¿Cumple?</th><th>Ejecutada</th></tr>
+              <tr><th>Ruta</th><th>Solicitudes</th><th>p50</th><th>p95</th><th>p99</th><th>¿Cumple?</th></tr>
             </thead>
             <tbody>
-              {(pruebas.datos?.contenido ?? []).map((prueba) => (
-                <tr key={prueba.id}>
-                  <td>
-                    {prueba.escenario}
-                    <span className="cell-sub">{prueba.herramienta} · {prueba.duracionSegundos} s · {prueba.solicitudesPorSegundo.toFixed(1)} req/s</span>
-                  </td>
-                  <td className="muted">{prueba.usuariosConcurrentes}</td>
-                  <td className="muted">{prueba.totalSolicitudes}{prueba.solicitudesFallidas ? ` (${prueba.solicitudesFallidas} fallidas)` : ''}</td>
-                  <td className="muted">{prueba.p95Ms} / {prueba.p99Ms} ms</td>
-                  <td><span className={`badge ${prueba.cumple ? 'verde' : 'rojo'}`}>{prueba.cumple ? 'Sí' : 'No'}</span></td>
-                  <td className="muted">{formatearFecha(prueba.ejecutadaEn)}</td>
+              {filas.map((medicion) => (
+                <tr key={`${medicion.metodo} ${medicion.ruta}`}>
+                  <td><span className="code">{medicion.metodo}</span> {medicion.ruta}</td>
+                  <td className="muted">{medicion.solicitudes}</td>
+                  <td className="muted">{medicion.p50Ms} ms</td>
+                  <td><strong>{medicion.p95Ms} ms</strong></td>
+                  <td className="muted">{medicion.p99Ms} ms</td>
+                  <td><span className={`badge ${medicion.cumple ? 'verde' : 'rojo'}`}>{medicion.cumple ? 'Sí' : 'No'}</span></td>
                 </tr>
               ))}
             </tbody>
           </table>
+        )}
+      </TablaPaginada>
+        {!mediciones.length ? <div className="empty">Todavía no se ha medido ninguna solicitud en este proceso.</div> : null}
+
+      <div>
+        <h4 className="k" style={{ marginBottom: 8 }}>Pruebas de carga</h4>
+        <TablaDeOperacion lista={pruebas} etiqueta="pruebas de carga">
+          {(filas) => (
+            <table className="data">
+              <thead>
+                <tr><th>Escenario</th><th>Usuarios</th><th>Solicitudes</th><th>p95 / p99</th><th>¿Cumple?</th><th>Ejecutada</th></tr>
+              </thead>
+              <tbody>
+                {filas.map((prueba) => (
+                  <tr key={prueba.id}>
+                    <td>
+                      {prueba.escenario}
+                      <span className="cell-sub">{prueba.herramienta} · {prueba.duracionSegundos} s · {prueba.solicitudesPorSegundo.toFixed(1)} req/s</span>
+                    </td>
+                    <td className="muted">{prueba.usuariosConcurrentes}</td>
+                    <td className="muted">{prueba.totalSolicitudes}{prueba.solicitudesFallidas ? ` (${prueba.solicitudesFallidas} fallidas)` : ''}</td>
+                    <td className="muted">{prueba.p95Ms} / {prueba.p99Ms} ms</td>
+                    <td><span className={`badge ${prueba.cumple ? 'verde' : 'rojo'}`}>{prueba.cumple ? 'Sí' : 'No'}</span></td>
+                    <td className="muted">{formatearFecha(prueba.ejecutadaEn)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </TablaDeOperacion>
           {!(pruebas.datos?.contenido ?? []).length ? (
             <div className="empty">
               Aún no hay pruebas registradas. El generador está en
@@ -425,29 +458,30 @@ function Rendimiento() {
               la bandera <span className="code">-registrar</span>.
             </div>
           ) : null}
-        </div>
       </div>
 
       <div>
         <h4 className="k" style={{ marginBottom: 8 }}>Capturas guardadas</h4>
-        <div className="table-wrap">
-          <table className="data">
-            <thead>
-              <tr><th>Ventana</th><th>Ruta</th><th>Solicitudes</th><th>p95</th></tr>
-            </thead>
-            <tbody>
-              {(capturas.datos?.contenido ?? []).map((captura) => (
-                <tr key={captura.id}>
-                  <td className="muted">{formatearFechaHora(captura.ventanaDesde)}</td>
-                  <td><span className="code">{captura.metodo}</span> {captura.ruta}</td>
-                  <td className="muted">{captura.solicitudes}</td>
-                  <td>{captura.p95Ms} ms</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <TablaDeOperacion lista={capturas} etiqueta="capturas de rendimiento">
+          {(filas) => (
+            <table className="data">
+              <thead>
+                <tr><th>Ventana</th><th>Ruta</th><th>Solicitudes</th><th>p95</th></tr>
+              </thead>
+              <tbody>
+                {filas.map((captura) => (
+                  <tr key={captura.id}>
+                    <td className="muted">{formatearFechaHora(captura.ventanaDesde)}</td>
+                    <td><span className="code">{captura.metodo}</span> {captura.ruta}</td>
+                    <td className="muted">{captura.solicitudes}</td>
+                    <td>{captura.p95Ms} ms</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </TablaDeOperacion>
           {!(capturas.datos?.contenido ?? []).length ? <div className="empty">Todavía no hay capturas guardadas.</div> : null}
-        </div>
       </div>
     </div>
   )

@@ -38,6 +38,26 @@ test('el render reemplaza el marcador entero y el partido, y escapa el XML', asy
   assert.doesNotMatch(salida, /\{\{/);
 });
 
+test('la vista previa del catálogo pagina, conserva marcadores y no necesita un radicado', async () => {
+  const xml = '<w:p><w:r><w:t>{{asunto}} de {{remitente}}</w:t></w:r></w:p>'
+    + Array.from({ length: 58 }, (_, i) => `<w:p><w:r><w:t>Línea ${i + 1}</w:t></w:r></w:p>`).join('');
+  const servicio = crearServicioPlantillas({
+    repo: {
+      obtener: async () => ({
+        objetoClave: 'plantilla.docx',
+        variables: [{ etiqueta: 'asunto' }, { etiqueta: 'remitente' }],
+      }),
+    },
+    almacen: { leer: async () => docx(xml) },
+  });
+
+  const { paginas } = await servicio.previsualizarCatalogo(PLANTILLA, { datos: { asunto: 'Acta $&' } });
+
+  assert.equal(paginas.length, 2);
+  assert.match(paginas[0], /^Acta \$& de {{remitente}}/);
+  assert.match(paginas[1], /Línea 58/);
+});
+
 test('un marcador sin valor se conserva para que se note', () => {
   const salida = renderizarXml('<w:t>{{asunto}}</w:t>', {});
   assert.match(salida, /\{\{asunto\}\}/);

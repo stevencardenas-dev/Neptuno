@@ -1,3 +1,4 @@
+import { TablaPaginada } from '../components/Paginacion.jsx'
 import { useState } from 'react'
 import Filtros from '../components/Filtros.jsx'
 import { BotonActualizar, Card, KV, Modal, Note, PageHead } from '../components/ui.jsx'
@@ -256,34 +257,36 @@ function AtenderTarea({ tarea, onCerrar, onHecho, puedeFirmar }) {
 
           <div>
             <h4 className="k" style={{ marginBottom: 8 }}>Recorrido del trámite</h4>
-            <div className="table-wrap">
-              <table className="data">
-                <thead>
-                  <tr>
-                    <th>Acción</th>
-                    <th>Paso</th>
-                    <th>Quién</th>
-                    <th>Cuándo</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(tramite.movimientos ?? []).map((movimiento) => (
-                    <tr key={movimiento.id}>
-                      <td>
-                        <strong>{ACCIONES[movimiento.accion] ?? movimiento.accion}</strong>
-                        {movimiento.observacion ? <span className="cell-sub">{movimiento.observacion}</span> : null}
-                      </td>
-                      <td className="muted">
-                        {movimiento.origen ? `${movimiento.origen} → ${movimiento.destino}` : movimiento.destino}
-                      </td>
-                      <td className="muted">{movimiento.usuarioCorreo ?? '—'}</td>
-                      <td className="muted">{formatearFechaHora(movimiento.ocurridoEn)}</td>
+            <TablaPaginada key={tramite.id} filas={tramite.movimientos ?? []} etiqueta="movimientos">
+              {(filas) => (
+                <table className="data">
+                  <thead>
+                    <tr>
+                      <th>Acción</th>
+                      <th>Paso</th>
+                      <th>Quién</th>
+                      <th>Cuándo</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {filas.map((movimiento) => (
+                      <tr key={movimiento.id}>
+                        <td>
+                          <strong>{ACCIONES[movimiento.accion] ?? movimiento.accion}</strong>
+                          {movimiento.observacion ? <span className="cell-sub">{movimiento.observacion}</span> : null}
+                        </td>
+                        <td className="muted">
+                          {movimiento.origen ? `${movimiento.origen} → ${movimiento.destino}` : movimiento.destino}
+                        </td>
+                        <td className="muted">{movimiento.usuarioCorreo ?? '—'}</td>
+                        <td className="muted">{formatearFechaHora(movimiento.ocurridoEn)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </TablaPaginada>
               {!(tramite.movimientos ?? []).length ? <div className="empty">Todavía no hay movimientos.</div> : null}
-            </div>
           </div>
         </div>
       ) : null}
@@ -384,55 +387,58 @@ export default function Bandeja() {
       {bandeja.error ? <div className="error-message mt-16">{bandeja.error}</div> : null}
 
       <Card className="mt-16" tight>
-        <div className="table-wrap">
-          <table className="data">
-            <thead>
-              <tr>
-                <th>Radicado</th>
-                <th>Flujo y paso</th>
-                <th>Origen</th>
-                <th>Plazo</th>
-                <th>Estado</th>
-                <th style={{ textAlign: 'right' }}>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {tareas.map((tarea) => {
-                const tonoPlazo = plazo(tarea)
-                const estado = estadoTarea(tarea)
-                return (
-                  <tr key={tarea.id} onClick={() => setAtendiendo(tarea)}>
-                    <td>
-                      <span className="code">{tarea.radicadoCodigo}</span>
-                      <span className="cell-sub">{tarea.radicadoAsunto}</span>
-                    </td>
-                    <td>
-                      <strong>{tarea.paso.nombre}</strong>
-                      <span className="cell-sub">{tarea.flujoNombre}</span>
-                    </td>
-                    <td className="muted">{tarea.origen ? etiquetaOrigen(tarea.origen) : '—'}</td>
-                    <td><span className={`badge ${tonoPlazo.tono}`}>{tonoPlazo.texto}</span></td>
-                    <td>
-                      <span className={`badge ${estado.tono}`}>{estado.texto}</span>
-                      {tarea.supervision ? <span className="badge violeta" style={{ marginLeft: 6 }}>Supervisión</span> : null}
-                      {tarea.requiereFirma ? (
-                        <span className={`badge ${tarea.firmada ? 'verde' : 'ambar'}`} style={{ marginLeft: 6 }}>
-                          {tarea.firmada ? 'Firmada' : 'Requiere firma'}
-                        </span>
-                      ) : null}
-                    </td>
-                    <td>
-                      <div className="td-actions" onClick={(e) => e.stopPropagation()}>
-                        <button className="btn ghost sm" type="button" onClick={() => setAtendiendo(tarea)}>
-                          <IconCheck size={15} /> Atender
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+        <TablaPaginada key={JSON.stringify(filtros)} filas={tareas} etiqueta="tareas">
+          {(filas) => (
+            <table className="data">
+              <thead>
+                <tr>
+                  <th>Radicado</th>
+                  <th>Flujo y paso</th>
+                  <th>Origen</th>
+                  <th>Plazo</th>
+                  <th>Estado</th>
+                  <th style={{ textAlign: 'right' }}>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filas.map((tarea) => {
+                  const tonoPlazo = plazo(tarea)
+                  const estado = estadoTarea(tarea)
+                  return (
+                    <tr key={tarea.id} onClick={() => setAtendiendo(tarea)}>
+                      <td>
+                        <span className="code">{tarea.radicadoCodigo}</span>
+                        <span className="cell-sub">{tarea.radicadoAsunto}</span>
+                      </td>
+                      <td>
+                        <strong>{tarea.paso.nombre}</strong>
+                        <span className="cell-sub">{tarea.flujoNombre}</span>
+                      </td>
+                      <td className="muted">{tarea.origen ? etiquetaOrigen(tarea.origen) : '—'}</td>
+                      <td><span className={`badge ${tonoPlazo.tono}`}>{tonoPlazo.texto}</span></td>
+                      <td>
+                        <span className={`badge ${estado.tono}`}>{estado.texto}</span>
+                        {tarea.supervision ? <span className="badge violeta" style={{ marginLeft: 6 }}>Supervisión</span> : null}
+                        {tarea.requiereFirma ? (
+                          <span className={`badge ${tarea.firmada ? 'verde' : 'ambar'}`} style={{ marginLeft: 6 }}>
+                            {tarea.firmada ? 'Firmada' : 'Requiere firma'}
+                          </span>
+                        ) : null}
+                      </td>
+                      <td>
+                        <div className="td-actions" onClick={(e) => e.stopPropagation()}>
+                          <button className="btn ghost sm" type="button" onClick={() => setAtendiendo(tarea)}>
+                            <IconCheck size={15} /> Atender
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          )}
+        </TablaPaginada>
 
           {!tareas.length ? (
             <div className="empty">
@@ -441,7 +447,6 @@ export default function Bandeja() {
                 : 'No tienes tareas pendientes. Cuando un radicado llegue a un paso del que eres responsable, aparecerá aquí.'}
             </div>
           ) : null}
-        </div>
       </Card>
 
       <div className="mt-16">

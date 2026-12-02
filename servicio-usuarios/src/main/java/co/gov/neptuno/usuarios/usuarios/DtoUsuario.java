@@ -12,6 +12,9 @@ import java.util.UUID;
 /** Contratos de entrada y salida de la administración de usuarios (HU-003…HU-006, HU-012). */
 public final class DtoUsuario {
 
+    /** Identidad mínima que necesita el selector de copias informativas. */
+    public record Destinatario(UUID id, String nombre, String correo) {}
+
     private DtoUsuario() {
     }
 

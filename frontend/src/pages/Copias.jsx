@@ -1,3 +1,4 @@
+import { TablaPaginada } from '../components/Paginacion.jsx'
 import { useState } from 'react'
 import Filtros from '../components/Filtros.jsx'
 import { BotonActualizar, Card, Note, PageHead } from '../components/ui.jsx'
@@ -69,45 +70,48 @@ export default function Copias() {
       {error ? <div className="error-message mt-16">{error.message}</div> : null}
 
       <Card className="mt-16" tight>
-        <div className="table-wrap">
-          <table className="data">
-            <thead>
-              <tr>
-                <th>Radicado</th>
-                <th>Mensaje</th>
-                <th>Recibida</th>
-                <th style={{ textAlign: 'right' }}>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {copias.map((copia) => (
-                <tr key={copia.id} className={copia.leidaEn ? '' : 'fila-nueva'}>
-                  <td>
-                    <span className="code">{copia.radicado.codigo}</span>
-                    <span className="cell-sub">{copia.radicado.asunto}</span>
-                  </td>
-                  <td>
-                    {copia.mensaje ? <span>{copia.mensaje}</span> : <span className="muted">Sin mensaje</span>}
-                    <span className="cell-sub">
-                      Origen {ETIQUETA_ORIGEN[copia.radicado.origen] ?? copia.radicado.origen} · {copia.radicado.estado}
-                    </span>
-                  </td>
-                  <td className="muted">{formatearFechaHora(copia.enviadaEn)}</td>
-                  <td>
-                    <div className="td-actions">
-                      {copia.leidaEn ? (
-                        <span className="badge gris">Leída</span>
-                      ) : (
-                        <button className="btn ghost sm" type="button" onClick={() => abrir(copia)}>
-                          <IconOjo size={15} /> Marcar leída
-                        </button>
-                      )}
-                    </div>
-                  </td>
+        <TablaPaginada key={String(soloNoLeidas)} filas={copias} etiqueta="copias recibidas">
+          {(filas) => (
+            <table className="data">
+              <thead>
+                <tr>
+                  <th>Radicado</th>
+                  <th>Mensaje</th>
+                  <th>Recibida</th>
+                  <th style={{ textAlign: 'right' }}>Acciones</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {filas.map((copia) => (
+                  <tr key={copia.id} className={copia.leidaEn ? '' : 'fila-nueva'}>
+                    <td>
+                      <span className="code">{copia.radicado.codigo}</span>
+                      <span className="cell-sub">{copia.radicado.asunto}</span>
+                    </td>
+                    <td>
+                      {copia.mensaje ? <span>{copia.mensaje}</span> : <span className="muted">Sin mensaje</span>}
+                      <span className="cell-sub">
+                        Origen {ETIQUETA_ORIGEN[copia.radicado.origen] ?? copia.radicado.origen} · {copia.radicado.estado}
+                      </span>
+                    </td>
+                    <td className="muted">{formatearFechaHora(copia.enviadaEn)}</td>
+                    <td>
+                      <div className="td-actions">
+                        {copia.leidaEn ? (
+                          <span className="badge gris">Leída</span>
+                        ) : (
+                          <button className="btn ghost sm" type="button" onClick={() => abrir(copia)}>
+                            <IconOjo size={15} /> Marcar leída
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </TablaPaginada>
           {!copias.length ? (
             <div className="empty">
               {lista.cargando
@@ -117,7 +121,6 @@ export default function Copias() {
                   : 'Todavía no has recibido copias de ningún radicado.'}
             </div>
           ) : null}
-        </div>
       </Card>
 
       <div className="mt-16">

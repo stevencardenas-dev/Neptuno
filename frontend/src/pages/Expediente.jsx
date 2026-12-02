@@ -1,3 +1,4 @@
+import { TablaPaginada } from '../components/Paginacion.jsx'
 import { useMemo, useState } from 'react'
 import { Card, KV, Modal, Note, PageHead } from '../components/ui.jsx'
 import { usePeticion } from '../api/usePeticion.js'
@@ -421,46 +422,50 @@ export default function Expediente() {
               </Card>
 
               <Card title="Documentos No radicables" icono={<IconArchivo size={17} />} tight>
-                <div className="table-wrap">
-                  <table className="data">
-                    <thead>
-                      <tr><th>Consecutivo</th><th>Título</th><th>Cargado</th></tr>
-                    </thead>
-                    <tbody>
-                      {carpeta.documentos.map((documento) => (
-                        <tr key={documento.id}>
-                          <td><span className="code">{String(documento.consecutivo).padStart(4, '0')}</span></td>
-                          <td>
-                            <strong>{documento.titulo}</strong>
-                            {documento.descripcion ? <span className="cell-sub">{documento.descripcion}</span> : null}
-                          </td>
-                          <td className="muted">{formatearFecha(documento.cargadoEn)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <TablaPaginada key={carpeta.id} filas={carpeta.documentos} etiqueta="documentos de la carpeta">
+                  {(filas) => (
+                    <table className="data">
+                      <thead>
+                        <tr><th>Consecutivo</th><th>Título</th><th>Cargado</th></tr>
+                      </thead>
+                      <tbody>
+                        {filas.map((documento) => (
+                          <tr key={documento.id}>
+                            <td><span className="code">{String(documento.consecutivo).padStart(4, '0')}</span></td>
+                            <td>
+                              <strong>{documento.titulo}</strong>
+                              {documento.descripcion ? <span className="cell-sub">{documento.descripcion}</span> : null}
+                            </td>
+                            <td className="muted">{formatearFecha(documento.cargadoEn)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </TablaPaginada>
                   {!carpeta.documentos.length ? <div className="empty">Todavía no hay documentos en esta carpeta.</div> : null}
-                </div>
               </Card>
 
               <Card title="Radicados archivados" tight>
-                <div className="table-wrap">
-                  <table className="data">
-                    <thead>
-                      <tr><th>Radicado</th><th>Asunto</th><th>Estado</th></tr>
-                    </thead>
-                    <tbody>
-                      {carpeta.radicados.map((radicado) => (
-                        <tr key={radicado.id}>
-                          <td><span className="code">{radicado.codigo}</span></td>
-                          <td>{radicado.asunto}</td>
-                          <td className="muted">{radicado.estado}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <TablaPaginada key={carpeta.id} filas={carpeta.radicados} etiqueta="radicados de la carpeta">
+                  {(filas) => (
+                    <table className="data">
+                      <thead>
+                        <tr><th>Radicado</th><th>Asunto</th><th>Estado</th></tr>
+                      </thead>
+                      <tbody>
+                        {filas.map((radicado) => (
+                          <tr key={radicado.id}>
+                            <td><span className="code">{radicado.codigo}</span></td>
+                            <td>{radicado.asunto}</td>
+                            <td className="muted">{radicado.estado}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </TablaPaginada>
                   {!carpeta.radicados.length ? <div className="empty">Ningún radicado se ha archivado aquí.</div> : null}
-                </div>
               </Card>
             </>
           ) : (

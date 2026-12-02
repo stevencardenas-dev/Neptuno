@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Modal } from './ui.jsx'
+import { FILAS_POR_PAGINA, Paginacion } from './Paginacion.jsx'
 import { usePeticion } from '../api/usePeticion.js'
 import {
   copiasEnviadas,
@@ -8,7 +9,7 @@ import {
   listarPlantillas,
   obtenerPlantilla,
 } from '../api/documentos.js'
-import { listarUsuarios } from '../api/usuarios.js'
+import { listarDestinatarios } from '../api/usuarios.js'
 import { formatearFecha } from '../util/formato.js'
 import { IconAdjuntar, IconInfo } from './Icons.jsx'
 
@@ -22,12 +23,23 @@ import { IconAdjuntar, IconInfo } from './Icons.jsx'
  */
 
 function ModalCopia({ radicado, onCerrar, onEnviada }) {
-  const usuarios = usePeticion(() => listarUsuarios({ estado: 'ACTIVO', tamano: 100 }), [])
+  const [texto, setTexto] = useState('')
+  const [pagina, setPagina] = useState(0)
+  const usuarios = usePeticion(() => listarDestinatarios({ texto, pagina, tamano: FILAS_POR_PAGINA }), [texto, pagina])
   const [destinatarioId, setDestinatarioId] = useState('')
   const [destinatarios, setDestinatarios] = useState([])
   const [mensaje, setMensaje] = useState('')
   const [error, setError] = useState(null)
   const [guardando, setGuardando] = useState(false)
+  const opciones = usuarios.datos?.contenido ?? []
+  const actual = opciones.find((usuario) => usuario.id === destinatarioId)
+  const seleccion = actual ? [...destinatarios, actual] : destinatarios
+
+  function buscar(valor) {
+    setTexto(valor)
+    setPagina(0)
+    setDestinatarioId('')
+  }
 
   async function enviar(evento) {
     evento.preventDefault()
@@ -35,7 +47,7 @@ function ModalCopia({ radicado, onCerrar, onEnviada }) {
     setError(null)
     try {
       await enviarCopia(radicado.id, {
-        ...(destinatarios.length ? { destinatarios } : { destinatarioId }),
+        destinatarios: seleccion.map((usuario) => usuario.id),
         ...(mensaje.trim() ? { mensaje: mensaje.trim() } : {}),
       })
       onEnviada()
@@ -55,35 +67,43 @@ function ModalCopia({ radicado, onCerrar, onEnviada }) {
       footer={[
         <button key="c" className="btn secondary" type="button" onClick={onCerrar}>Cancelar</button>,
         <button key="e" className="btn" type="submit" form="form-copia"
-          disabled={guardando || !(destinatarios.length || destinatarioId)}>
-          {guardando ? 'Enviando…' : destinatarios.length > 1 ? `Enviar ${destinatarios.length} copias` : 'Enviar copia'}
+          disabled={guardando || !seleccion.length}>
+          {guardando ? 'Enviando…' : seleccion.length > 1 ? `Enviar ${seleccion.length} copias` : 'Enviar copia'}
         </button>,
       ]}
     >
       <form id="form-copia" className="stack" onSubmit={enviar}>
         <div className="field">
+          <label htmlFor="buscar-destinatario">Buscar por nombre o correo</label>
+          <input id="buscar-destinatario" type="search" value={texto} onChange={(e) => buscar(e.target.value)} />
+        </div>
+        <div className="field">
           <label htmlFor="copia-destinatario">Destinatario <span className="req">*</span></label>
-          <select id="copia-destinatario" value={destinatarioId} onChange={(e) => setDestinatarioId(e.target.value)}>
+          <select id="copia-destinatario" value={destinatarioId} disabled={usuarios.cargando || Boolean(usuarios.error) || destinatarios.length >= 20} onChange={(e) => setDestinatarioId(e.target.value)}>
             <option value="">Elige un usuario</option>
-            {(usuarios.datos?.contenido ?? []).map((usuario) => (
-              <option key={usuario.id} value={usuario.id}>{usuario.nombre} · {usuario.correo}</option>
+            {opciones.map((usuario) => (
+              <option key={usuario.id} value={usuario.id} disabled={destinatarios.some((d) => d.id === usuario.id)}>{usuario.nombre} · {usuario.correo}</option>
             ))}
           </select>
-          <button className="btn ghost sm" type="button" disabled={!destinatarioId
-            || destinatarios.includes(destinatarioId)}
+          {usuarios.error ? <p className="error-message" role="alert">{usuarios.error}</p> : null}
+          {usuarios.cargando ? <p className="hint">Buscando destinatarios…</p> : null}
+          {!usuarios.cargando && !usuarios.error && !opciones.length ? <p className="hint">No hay destinatarios activos que coincidan.</p> : null}
+          <Paginacion pagina={pagina} total={usuarios.datos?.total ?? 0} etiqueta="destinatarios"
+            cargando={usuarios.cargando} onPagina={(nueva) => { setPagina(nueva); setDestinatarioId('') }} />
+          <button className="btn ghost sm" type="button" disabled={!actual || destinatarios.length >= 20}
             onClick={() => {
-              setDestinatarios((actuales) => [...actuales, destinatarioId])
+              setDestinatarios(seleccion)
               setDestinatarioId('')
             }}>
             Agregar destinatario
           </button>
           {destinatarios.length ? (
             <div className="row wrap">
-              {destinatarios.map((id) => (
-                <span className="badge gris" key={id}>
-                  {usuarios.datos?.contenido?.find((u) => u.id === id)?.correo ?? id.slice(0, 8)}
+              {destinatarios.map((usuario) => (
+                <span className="badge gris" key={usuario.id}>
+                  {usuario.nombre}
                   <button className="btn-link" type="button" aria-label="Quitar destinatario"
-                    onClick={() => setDestinatarios((actuales) => actuales.filter((d) => d !== id))}>×</button>
+                    onClick={() => setDestinatarios((actuales) => actuales.filter((d) => d.id !== usuario.id))}>×</button>
                 </span>
               ))}
             </div>

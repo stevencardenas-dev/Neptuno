@@ -74,6 +74,27 @@ public class ServicioUsuario {
         return aRespuesta(requerir(id));
     }
 
+    @Transactional(readOnly = true)
+    public RespuestaPagina<DtoUsuario.Destinatario> buscarDestinatarios(String texto, UUID actorId, Pageable paginacion) {
+        Specification<Usuario> activos = filtro(texto, null, EstadoUsuario.ACTIVO, null);
+        Specification<Usuario> otrasPersonas = (raiz, consulta, criterios) -> criterios.and(
+                criterios.notEqual(raiz.get("id"), actorId), criterios.isNull(raiz.get("eliminadoEn")));
+        return RespuestaPagina.de(usuarios.findAll(activos.and(otrasPersonas), paginacion), this::aDestinatario);
+    }
+
+    @Transactional(readOnly = true)
+    public DtoUsuario.Destinatario obtenerDestinatario(UUID id) {
+        Usuario usuario = requerir(id);
+        if (usuario.getEstado() != EstadoUsuario.ACTIVO || usuario.getEliminadoEn() != null) {
+            throw new ErroresApi.NoEncontrado("El destinatario no existe o está inactivo.");
+        }
+        return aDestinatario(usuario);
+    }
+
+    private DtoUsuario.Destinatario aDestinatario(Usuario usuario) {
+        return new DtoUsuario.Destinatario(usuario.getId(), usuario.getNombre(), usuario.getCorreo());
+    }
+
     /** HU-014: contexto de rol y área que otros microservicios usan para filtrar documentos. */
     @Transactional(readOnly = true)
     public DtoUsuario.ContextoAcceso contextoAcceso(UUID id) {

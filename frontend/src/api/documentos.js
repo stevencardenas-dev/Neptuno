@@ -78,6 +78,12 @@ export async function cargarAnexosEnLote(radicadoId, archivos) {
   })
 }
 
+export function cargarArchivosDeRadicado(radicadoId, archivos) {
+  return archivos.length === 1
+    ? cargarAnexo(radicadoId, archivos[0])
+    : cargarAnexosEnLote(radicadoId, archivos)
+}
+
 /** Convierte un archivo en base64 sin arrastrar el prefijo `data:` de la URL. */
 function base64(archivo) {
   return new Promise((resolver, rechazar) => {
@@ -162,6 +168,10 @@ export function listarPlantillas() {
 
 export function obtenerPlantilla(id) {
   return peticion(`/plantillas/${id}`, { base: BASE_DOCUMENTOS })
+}
+
+export function previsualizarPlantilla(id, datos) {
+  return peticion(`/plantillas/${id}/vista-previa`, { metodo: 'POST', cuerpo: { datos }, base: BASE_DOCUMENTOS })
 }
 
 /** HU-035: subir el DOCX; el servicio detecta sus marcadores `{{campo}}`. */

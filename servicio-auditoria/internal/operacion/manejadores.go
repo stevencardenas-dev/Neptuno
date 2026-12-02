@@ -74,14 +74,8 @@ func (m *Manejadores) guardarProgramacion(w http.ResponseWriter, r *http.Request
 
 // listarRespaldos devuelve las ejecuciones recientes.
 func (m *Manejadores) listarRespaldos(w http.ResponseWriter, r *http.Request) {
-	respaldos, err := m.servicio.ListarRespaldos(r.Context(), leerLimite(r))
-	if err != nil {
-		comun.EscribirError(w, err)
-		return
-	}
-	comun.EscribirJSON(w, http.StatusOK, map[string]any{
-		"contenido": respaldos,
-		"total":     len(respaldos),
+	responderListado(w, r, func(limite, desplazamiento int) ([]Respaldo, error) {
+		return m.servicio.ListarRespaldos(r.Context(), limite, desplazamiento)
 	})
 }
 
@@ -108,14 +102,8 @@ func (m *Manejadores) detalleRespaldo(w http.ResponseWriter, r *http.Request) {
 
 // listarRestauraciones devuelve las solicitudes (HU-082).
 func (m *Manejadores) listarRestauraciones(w http.ResponseWriter, r *http.Request) {
-	restauraciones, err := m.servicio.ListarRestauraciones(r.Context(), leerLimite(r))
-	if err != nil {
-		comun.EscribirError(w, err)
-		return
-	}
-	comun.EscribirJSON(w, http.StatusOK, map[string]any{
-		"contenido": restauraciones,
-		"total":     len(restauraciones),
+	responderListado(w, r, func(limite, desplazamiento int) ([]Restauracion, error) {
+		return m.servicio.ListarRestauraciones(r.Context(), limite, desplazamiento)
 	})
 }
 
@@ -176,27 +164,15 @@ func (m *Manejadores) capturar(w http.ResponseWriter, r *http.Request) {
 
 // listarCapturas devuelve las ventanas guardadas (HU-084).
 func (m *Manejadores) listarCapturas(w http.ResponseWriter, r *http.Request) {
-	mediciones, err := m.servicio.ListarMediciones(r.Context(), r.URL.Query().Get("servicio"), leerLimite(r))
-	if err != nil {
-		comun.EscribirError(w, err)
-		return
-	}
-	comun.EscribirJSON(w, http.StatusOK, map[string]any{
-		"contenido": mediciones,
-		"total":     len(mediciones),
+	responderListado(w, r, func(limite, desplazamiento int) ([]Medicion, error) {
+		return m.servicio.ListarMediciones(r.Context(), r.URL.Query().Get("servicio"), limite, desplazamiento)
 	})
 }
 
 // listarPruebas devuelve las pruebas de carga ejecutadas (HU-085).
 func (m *Manejadores) listarPruebas(w http.ResponseWriter, r *http.Request) {
-	pruebas, err := m.servicio.ListarPruebasCarga(r.Context(), leerLimite(r))
-	if err != nil {
-		comun.EscribirError(w, err)
-		return
-	}
-	comun.EscribirJSON(w, http.StatusOK, map[string]any{
-		"contenido": pruebas,
-		"total":     len(pruebas),
+	responderListado(w, r, func(limite, desplazamiento int) ([]PruebaCarga, error) {
+		return m.servicio.ListarPruebasCarga(r.Context(), limite, desplazamiento)
 	})
 }
 
@@ -214,6 +190,39 @@ func (m *Manejadores) registrarPrueba(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	comun.EscribirJSON(w, http.StatusCreated, prueba)
+}
+
+// responderListado conserva la respuesta histórica si no se pide una página.
+func responderListado[T any](w http.ResponseWriter, r *http.Request, consultar func(int, int) ([]T, error)) {
+	limite := leerLimite(r)
+	if !r.URL.Query().Has("pagina") {
+		filas, err := consultar(limite, 0)
+		if err != nil {
+			comun.EscribirError(w, err)
+			return
+		}
+		comun.EscribirJSON(w, http.StatusOK, map[string]any{"contenido": filas, "total": len(filas)})
+		return
+	}
+
+	pagina, err := strconv.ParseInt(r.URL.Query().Get("pagina"), 10, 32)
+	if err != nil || pagina < 0 {
+		comun.EscribirError(w, comun.ReglaInvalida("El número de página debe ser un entero no negativo."))
+		return
+	}
+	// Una fila adicional permite saber si hay página siguiente sin contar todo el historial.
+	filas, err := consultar(limite+1, int(pagina)*limite)
+	if err != nil {
+		comun.EscribirError(w, err)
+		return
+	}
+	hayMas := len(filas) > limite
+	if hayMas {
+		filas = filas[:limite]
+	}
+	comun.EscribirJSON(w, http.StatusOK, map[string]any{
+		"contenido": filas, "total": len(filas), "pagina": pagina, "hayMas": hayMas,
+	})
 }
 
 // leerLimite lee «limite» de la cadena de consulta, acotado.

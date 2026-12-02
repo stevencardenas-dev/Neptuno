@@ -1,3 +1,4 @@
+import { TablaPaginada } from '../components/Paginacion.jsx'
 import { useState } from 'react'
 import { Card, Modal, Note, PageHead } from '../components/ui.jsx'
 import { usePeticion } from '../api/usePeticion.js'
@@ -302,79 +303,83 @@ function Configuracion() {
       <div className="mt-16">
         {tab === 'tipos' ? (
           <Card title="Tipos documentales" sub="Clasifican cada radicado" icono={<IconArchivo size={17} />} tight>
-            <div className="table-wrap">
-              <table className="data">
-                <thead><tr><th>Nombre</th><th>Prefijo</th><th>Orígenes permitidos</th><th>Estado</th><th style={{ textAlign: 'right' }}>Acciones</th></tr></thead>
-                <tbody>
-                  {(tipos.datos ?? []).map((tipo) => (
-                    <tr key={tipo.id}>
-                      <td><strong>{tipo.nombre}</strong><span className="cell-sub">{tipo.id}</span></td>
-                      <td><span className="code">{tipo.prefijo ?? '—'}</span></td>
-                      <td>
-                        <div className="row" style={{ gap: 6 }}>
-                          {Array.from(tipo.origenes ?? []).map((origen) => (
-                            <span className="badge gris" key={origen}>{etiquetaOrigen(origen)}</span>
-                          ))}
-                        </div>
-                      </td>
-                      <td>
-                        <span className={`badge ${estadoBadge[tipo.estado] ?? 'gris'}`}>
-                          <span className={`dot ${tipo.estado === 'ACTIVO' ? 'verde' : 'gris'}`} /> {etiquetaEstadoCatalogo(tipo)}
-                        </span>
-                      </td>
-                      <td>
-                        <Acciones
-                          registro={tipo}
-                          administrable={administrable}
-                          guardando={guardando}
-                          onEditar={(registro) => abrir('tipos', registro)}
-                          onCambiarEstado={cambiarEstado}
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                  {!tipos.datos?.length ? (
-                    <tr><td colSpan={5}><div className="empty">{tipos.cargando ? 'Cargando tipos documentales…' : tipos.error || 'Sin tipos documentales.'}</div></td></tr>
-                  ) : null}
-                </tbody>
-              </table>
-            </div>
+            <TablaPaginada filas={tipos.datos ?? []} etiqueta="tipos documentales">
+              {(filas) => (
+                <table className="data">
+                  <thead><tr><th>Nombre</th><th>Prefijo</th><th>Orígenes permitidos</th><th>Estado</th><th style={{ textAlign: 'right' }}>Acciones</th></tr></thead>
+                  <tbody>
+                    {filas.map((tipo) => (
+                      <tr key={tipo.id}>
+                        <td><strong>{tipo.nombre}</strong><span className="cell-sub">{tipo.id}</span></td>
+                        <td><span className="code">{tipo.prefijo ?? '—'}</span></td>
+                        <td>
+                          <div className="row" style={{ gap: 6 }}>
+                            {Array.from(tipo.origenes ?? []).map((origen) => (
+                              <span className="badge gris" key={origen}>{etiquetaOrigen(origen)}</span>
+                            ))}
+                          </div>
+                        </td>
+                        <td>
+                          <span className={`badge ${estadoBadge[tipo.estado] ?? 'gris'}`}>
+                            <span className={`dot ${tipo.estado === 'ACTIVO' ? 'verde' : 'gris'}`} /> {etiquetaEstadoCatalogo(tipo)}
+                          </span>
+                        </td>
+                        <td>
+                          <Acciones
+                            registro={tipo}
+                            administrable={administrable}
+                            guardando={guardando}
+                            onEditar={(registro) => abrir('tipos', registro)}
+                            onCambiarEstado={cambiarEstado}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                    {!tipos.datos?.length ? (
+                      <tr><td colSpan={5}><div className="empty">{tipos.cargando ? 'Cargando tipos documentales…' : tipos.error || 'Sin tipos documentales.'}</div></td></tr>
+                    ) : null}
+                  </tbody>
+                </table>
+              )}
+            </TablaPaginada>
           </Card>
         ) : null}
 
         {tab === 'areas' ? (
           <Card title="Áreas de la organización" sub="Asignan cada documento y usuario al área correspondiente" icono={<IconGlobo size={17} />} tight>
-            <div className="table-wrap">
-              <table className="data">
-                <thead><tr><th>Área</th><th>Responsable</th><th>Usuarios</th><th>Estado</th><th style={{ textAlign: 'right' }}>Acciones</th></tr></thead>
-                <tbody>
-                  {(areas.datos ?? []).map((area) => (
-                    <tr key={area.id}>
-                      <td><strong>{area.nombre}</strong><span className="cell-sub">{area.codigo ?? area.id}</span></td>
-                      <td>{area.responsable ?? '—'}</td>
-                      <td><span className="badge azul">{area.usuarios}</span></td>
-                      <td>
-                        <span className={`badge ${estadoBadge[area.estado] ?? 'gris'}`}>
-                          <span className={`dot ${area.estado === 'ACTIVO' ? 'verde' : 'gris'}`} /> {etiquetaEstadoCatalogo(area)}
-                        </span>
-                      </td>
-                      <td>
-                        <Acciones
-                          registro={area}
-                          administrable={administrable}
-                          guardando={guardando}
-                          onEditar={(registro) => abrir('areas', registro)}
-                          onCambiarEstado={cambiarEstado}
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                  {!areas.datos?.length ? (
-                    <tr><td colSpan={5}><div className="empty">{areas.cargando ? 'Cargando áreas…' : areas.error || 'Sin áreas registradas.'}</div></td></tr>
-                  ) : null}
-                </tbody>
-              </table>
-            </div>
+            <TablaPaginada filas={areas.datos ?? []} etiqueta="áreas">
+              {(filas) => (
+                <table className="data">
+                  <thead><tr><th>Área</th><th>Responsable</th><th>Usuarios</th><th>Estado</th><th style={{ textAlign: 'right' }}>Acciones</th></tr></thead>
+                  <tbody>
+                    {filas.map((area) => (
+                      <tr key={area.id}>
+                        <td><strong>{area.nombre}</strong><span className="cell-sub">{area.codigo ?? area.id}</span></td>
+                        <td>{area.responsable ?? '—'}</td>
+                        <td><span className="badge azul">{area.usuarios}</span></td>
+                        <td>
+                          <span className={`badge ${estadoBadge[area.estado] ?? 'gris'}`}>
+                            <span className={`dot ${area.estado === 'ACTIVO' ? 'verde' : 'gris'}`} /> {etiquetaEstadoCatalogo(area)}
+                          </span>
+                        </td>
+                        <td>
+                          <Acciones
+                            registro={area}
+                            administrable={administrable}
+                            guardando={guardando}
+                            onEditar={(registro) => abrir('areas', registro)}
+                            onCambiarEstado={cambiarEstado}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                    {!areas.datos?.length ? (
+                      <tr><td colSpan={5}><div className="empty">{areas.cargando ? 'Cargando áreas…' : areas.error || 'Sin áreas registradas.'}</div></td></tr>
+                    ) : null}
+                  </tbody>
+                </table>
+              )}
+            </TablaPaginada>
           </Card>
         ) : null}
 
@@ -386,38 +391,40 @@ function Configuracion() {
             actions={administrable ? <button className="btn secondary sm" type="button" onClick={() => abrir('entidades')}><IconMas size={15} /> Nueva entidad</button> : null}
             tight
           >
-            <div className="table-wrap">
-              <table className="data">
-                <thead><tr><th>NIT</th><th>Razón social</th><th>Ciudad</th><th>Tipo</th><th>Estado</th><th style={{ textAlign: 'right' }}>Acciones</th></tr></thead>
-                <tbody>
-                  {(entidades.datos ?? []).map((entidad) => (
-                    <tr key={entidad.id}>
-                      <td><span className="code">{entidad.nit}</span></td>
-                      <td><strong>{entidad.razonSocial}</strong></td>
-                      <td>{entidad.ciudad ?? '—'}</td>
-                      <td><span className="badge gris">{entidad.tipo ?? '—'}</span></td>
-                      <td>
-                        <span className={`badge ${estadoBadge[entidad.estado] ?? 'gris'}`}>
-                          <span className={`dot ${entidad.estado === 'ACTIVO' ? 'verde' : 'gris'}`} /> {etiquetaEstadoCatalogo(entidad)}
-                        </span>
-                      </td>
-                      <td>
-                        <Acciones
-                          registro={entidad}
-                          administrable={administrable}
-                          guardando={guardando}
-                          onEditar={(registro) => abrir('entidades', registro)}
-                          onCambiarEstado={cambiarEstado}
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                  {!entidades.datos?.length ? (
-                    <tr><td colSpan={6}><div className="empty">{entidades.cargando ? 'Cargando entidades…' : entidades.error || 'Sin entidades registradas.'}</div></td></tr>
-                  ) : null}
-                </tbody>
-              </table>
-            </div>
+            <TablaPaginada filas={entidades.datos ?? []} etiqueta="entidades">
+              {(filas) => (
+                <table className="data">
+                  <thead><tr><th>NIT</th><th>Razón social</th><th>Ciudad</th><th>Tipo</th><th>Estado</th><th style={{ textAlign: 'right' }}>Acciones</th></tr></thead>
+                  <tbody>
+                    {filas.map((entidad) => (
+                      <tr key={entidad.id}>
+                        <td><span className="code">{entidad.nit}</span></td>
+                        <td><strong>{entidad.razonSocial}</strong></td>
+                        <td>{entidad.ciudad ?? '—'}</td>
+                        <td><span className="badge gris">{entidad.tipo ?? '—'}</span></td>
+                        <td>
+                          <span className={`badge ${estadoBadge[entidad.estado] ?? 'gris'}`}>
+                            <span className={`dot ${entidad.estado === 'ACTIVO' ? 'verde' : 'gris'}`} /> {etiquetaEstadoCatalogo(entidad)}
+                          </span>
+                        </td>
+                        <td>
+                          <Acciones
+                            registro={entidad}
+                            administrable={administrable}
+                            guardando={guardando}
+                            onEditar={(registro) => abrir('entidades', registro)}
+                            onCambiarEstado={cambiarEstado}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                    {!entidades.datos?.length ? (
+                      <tr><td colSpan={6}><div className="empty">{entidades.cargando ? 'Cargando entidades…' : entidades.error || 'Sin entidades registradas.'}</div></td></tr>
+                    ) : null}
+                  </tbody>
+                </table>
+              )}
+            </TablaPaginada>
           </Card>
         ) : null}
 

@@ -54,6 +54,24 @@ public class ControladorUsuario {
         return ResponseEntity.ok(servicio.buscar(texto, rolId, estado, areaId, paginacion(pagina, tamano)));
     }
 
+    @GetMapping("/destinatarios")
+    @PreAuthorize("hasAnyAuthority('radicados:consultar', 'expediente:ver')")
+    @Operation(summary = "Buscar destinatarios activos de copias informativas")
+    public ResponseEntity<RespuestaPagina<DtoUsuario.Destinatario>> destinatarios(
+            @RequestParam(required = false) String texto,
+            @RequestParam(defaultValue = "0") int pagina,
+            @RequestParam(defaultValue = "10") int tamano,
+            @AuthenticationPrincipal Jwt token) {
+        return ResponseEntity.ok(servicio.buscarDestinatarios(texto, ActorActual.id(token), paginacion(pagina, tamano)));
+    }
+
+    @GetMapping("/destinatarios/{id}")
+    @PreAuthorize("hasAnyAuthority('radicados:consultar', 'expediente:ver')")
+    @Operation(summary = "Comprobar si un usuario puede recibir una copia informativa")
+    public ResponseEntity<DtoUsuario.Destinatario> destinatario(@PathVariable UUID id) {
+        return ResponseEntity.ok(servicio.obtenerDestinatario(id));
+    }
+
     @GetMapping("/{id}")
     @PreAuthorize("hasAuthority('usuarios:consultar')")
     @Operation(summary = "Consultar un usuario", description = "Detalle del usuario con su área y sus roles (HU-006).")
@@ -120,6 +138,6 @@ public class ControladorUsuario {
         if (tamano < 1 || tamano > TAMANO_MAXIMO) {
             throw new ErroresApi.ReglaInvalida("El tamaño de página debe estar entre 1 y " + TAMANO_MAXIMO + ".");
         }
-        return PageRequest.of(pagina, tamano, Sort.by(Sort.Direction.ASC, "nombre"));
+        return PageRequest.of(pagina, tamano, Sort.by(Sort.Direction.ASC, "nombre", "id"));
     }
 }

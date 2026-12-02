@@ -6,6 +6,10 @@ export function listarUsuarios(filtros = {}) {
   return peticion('/usuarios', { parametros: { tamano: 10, ...filtros } })
 }
 
+export function listarDestinatarios(filtros) {
+  return peticion('/usuarios/destinatarios', { parametros: filtros })
+}
+
 export function obtenerUsuario(id) {
   return peticion(`/usuarios/${id}`)
 }

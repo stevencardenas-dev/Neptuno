@@ -56,7 +56,7 @@ export default function PanelOperativo() {
 
   const bandeja = usePeticion(() => (verBandeja ? listarBandeja({ orden: 'VENCIMIENTO' }) : Promise.resolve(null)), [verBandeja])
   const recientes = usePeticion(() => (verRadicados ? listarRadicados({ pagina: 0, tamanio: 6 }) : Promise.resolve(null)), [verRadicados])
-  const copias = usePeticion(() => bandejaDeCopias({ noLeidas: 'true' }).catch(() => []), [])
+  const copias = usePeticion(() => bandejaDeCopias({ noLeidas: 'true' }), [])
 
   const tareas = bandeja.datos ?? []
   const vencidas = tareas.filter((t) => t.vencida).length
@@ -68,7 +68,7 @@ export default function PanelOperativo() {
   const acciones = permitidas([
     { tecla: 'R', label: 'Radicar un documento', sub: 'Registrar entrada o salida', to: '/app/radicacion?nuevo=1', permiso: 'radicados:crear', Icono: IconDocumentos },
     { tecla: 'B', label: 'Abrir mi bandeja', sub: tareas.length ? `${tareas.length} por atender` : 'Tareas de flujo', to: '/app/bandeja', permiso: 'flujo:aprobar', Icono: IconBandeja },
-    { tecla: 'C', label: 'Copias recibidas', sub: sinLeer ? `${sinLeer} sin leer` : 'Al día', to: '/app/copias', Icono: IconArchivo },
+    { tecla: 'C', label: 'Copias recibidas', sub: copias.error ? 'Consulta no disponible' : copias.cargando ? 'Consultando…' : sinLeer ? `${sinLeer} sin leer` : 'Al día', to: '/app/copias', Icono: IconArchivo },
     { tecla: 'E', label: 'Expediente', sub: 'Carpetas y documentos', to: '/app/expediente', permisos: ['expediente:ver', 'expediente:administrar'], Icono: IconCarpeta },
     { tecla: 'P', label: 'Plantillas', sub: 'Generar desde un modelo', to: '/app/plantillas', permisos: ['plantillas:usar', 'plantillas:administrar'], Icono: IconDocumentos },
     { tecla: 'G', label: 'Bitácora', sub: 'Historial de hechos', to: '/app/bitacora', permiso: 'bitacora:consultar', Icono: IconEscudo },
@@ -78,6 +78,12 @@ export default function PanelOperativo() {
 
   return (
     <div className="pn-jornada">
+      <header className="pn-saludo">
+        <span className="pn-fecha">{fechaDeHoy()}</span>
+        <h1>{primerNombre ? `Buen día, ${primerNombre}` : 'Buen día'}</h1>
+        <p>{sesion?.area ?? 'Sin área'}</p>
+      </header>
+
       <aside className="pn-dock">
         {verBandeja ? (
           <section className="pn-anillo">
@@ -95,12 +101,6 @@ export default function PanelOperativo() {
       </aside>
 
       <div className="pn-principal">
-        <header className="pn-saludo">
-          <span className="pn-fecha">{fechaDeHoy()}</span>
-          <h1>{primerNombre ? `Buen día, ${primerNombre}` : 'Buen día'}</h1>
-          <p>{sesion?.area ?? 'Sin área'}</p>
-        </header>
-
         {verBandeja ? (
           <section className="pn-por-atender">
             <header>
@@ -126,7 +126,7 @@ export default function PanelOperativo() {
                 })}
               </ul>
             ) : (
-              <p className="pn-vacio">{bandeja.cargando ? 'Cargando tu bandeja…' : 'No tienes tareas pendientes. Buen trabajo.'}</p>
+              <p className="pn-vacio">{bandeja.cargando ? 'Cargando tu bandeja…' : bandeja.error || 'No tienes tareas pendientes.'}</p>
             )}
           </section>
         ) : null}
@@ -147,7 +147,7 @@ export default function PanelOperativo() {
                 </Link>
               ))}
               {!(recientes.datos?.contenido ?? []).length ? (
-                <p className="pn-vacio">{recientes.cargando ? 'Cargando radicados…' : 'Aún no hay radicados.'}</p>
+                <p className="pn-vacio">{recientes.cargando ? 'Cargando radicados…' : recientes.error || 'Aún no hay radicados.'}</p>
               ) : null}
             </div>
           </section>

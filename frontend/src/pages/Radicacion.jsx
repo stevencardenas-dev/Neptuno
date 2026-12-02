@@ -4,8 +4,8 @@ import Filtros from '../components/Filtros.jsx'
 import { useAbrirNuevo } from '../util/atajos.js'
 import { Card, KV, Modal, Note, PageHead } from '../components/ui.jsx'
 import { usePeticion } from '../api/usePeticion.js'
-import { crearRadicado, editarRadicado, listarRadicados, obtenerRadicado } from '../api/documentos.js'
-import { AnexosRadicado } from '../components/AnexosRadicado.jsx'
+import { cargarArchivosDeRadicado, crearRadicado, editarRadicado, listarRadicados, obtenerRadicado } from '../api/documentos.js'
+import { AnexosRadicado, TIPOS_DE_ANEXO } from '../components/AnexosRadicado.jsx'
 import { CopiasYPlantillas } from '../components/CopiasYPlantillas.jsx'
 import { listarAreas, listarEntidades, listarTiposDocumentales } from '../api/catalogos.js'
 import { flujosDisponibles, iniciarTramite, tramiteDeRadicado } from '../api/workflow.js'
@@ -85,7 +85,7 @@ function TramiteRadicado({ radicadoId, estado, onEnviar }) {
 }
 
 /** HU-020: detalle del radicado, consultado al abrirlo para no fiarse de la fila. */
-function DetalleRadicado({ id, tipos, areas, entidades, onCerrar, onEditar, onEnviarFlujo }) {
+function DetalleRadicado({ id, tipos, areas, entidades, errorAnexos, onCerrar, onEditar, onEnviarFlujo }) {
   const consulta = usePeticion(() => obtenerRadicado(id), [id])
   const r = consulta.datos
   const navegar = useNavigate()
@@ -113,8 +113,8 @@ function DetalleRadicado({ id, tipos, areas, entidades, onCerrar, onEditar, onEn
             <IconEscudo size={15} /> Ver historial
           </button>,
         ] : []),
-        ...(onEditar ? [
-          <button key="e" className="btn" type="button" onClick={onEditar}>
+        ...(onEditar && r ? [
+          <button key="e" className="btn" type="button" onClick={() => onEditar(r)}>
             <IconEditar size={15} /> Editar metadatos
           </button>,
         ] : []),
@@ -153,6 +153,7 @@ function DetalleRadicado({ id, tipos, areas, entidades, onCerrar, onEditar, onEn
             </div>
           ) : null}
 
+          {errorAnexos ? <p className="error-message" role="alert">{errorAnexos}</p> : null}
           <AnexosRadicado
             radicadoId={r.id}
             puedeCargar={puede('anexos:cargar')}
@@ -165,7 +166,7 @@ function DetalleRadicado({ id, tipos, areas, entidades, onCerrar, onEditar, onEn
             puedeUsarPlantillas={puede('plantillas:usar') || puede('plantillas:administrar')}
           />
 
-          <TramiteRadicado radicadoId={r.id} estado={r.estado} onEnviar={onEnviarFlujo} />
+          <TramiteRadicado radicadoId={r.id} estado={r.estado} onEnviar={() => onEnviarFlujo(r)} />
         </div>
       ) : null}
     </Modal>
@@ -232,7 +233,8 @@ function FormularioRadicado({ radicado, tipos, areas, entidades, guardando, erro
       datos.clase = clase
       if (flujoId) datos.flujoId = flujoId
     }
-    onGuardar(datos)
+    const archivos = esEdicion ? [] : Array.from(e.currentTarget.elements.anexos?.files ?? [])
+    onGuardar(datos, archivos)
   }
 
   return (
@@ -242,10 +244,10 @@ function FormularioRadicado({ radicado, tipos, areas, entidades, guardando, erro
       sub={esEdicion
         ? 'El código y el origen no se editan: son la identidad del documento.'
         : 'El código se asigna al guardar, con la fecha de hoy y un consecutivo del día.'}
-      onClose={onCerrar}
+      onClose={guardando ? undefined : onCerrar}
       ancho="720px"
       footer={[
-        <button key="c" className="btn secondary" type="button" onClick={onCerrar}>Cancelar</button>,
+        <button key="c" className="btn secondary" type="button" disabled={guardando} onClick={onCerrar}>Cancelar</button>,
         <button key="g" className="btn" type="submit" form="form-radicado" disabled={guardando}>
           {guardando ? 'Guardando…' : (esEdicion ? 'Guardar cambios' : 'Radicar')}
         </button>,
@@ -417,6 +419,14 @@ function FormularioRadicado({ radicado, tipos, areas, entidades, guardando, erro
           />
         </div>
 
+        {!esEdicion && puede('anexos:cargar') ? (
+          <div className="field">
+            <label htmlFor="radicado-anexos">Adjuntar archivos</label>
+            <input id="radicado-anexos" name="anexos" type="file" accept={TIPOS_DE_ANEXO} multiple disabled={guardando} />
+            <span className="hint">Opcional. PDF, PNG, JPG, DOCX o XLSX. Máximo 10 MB por archivo.</span>
+          </div>
+        ) : null}
+
         {error ? (
           <div className="error-message">
             {error.message}
@@ -519,6 +529,7 @@ export default function Radicacion() {
   const [modal, setModal] = useState(null)
   const [guardando, setGuardando] = useState(false)
   const [errorAccion, setErrorAccion] = useState(null)
+  const [errorAnexos, setErrorAnexos] = useState('')
   const [aviso, setAviso] = useState('')
   const [enviandoAFlujo, setEnviandoAFlujo] = useState(null)
 
@@ -547,12 +558,24 @@ export default function Radicacion() {
     setPagina(0)
   }
 
-  async function guardar(datos) {
+  async function guardar(datos, archivos) {
     setGuardando(true)
     setErrorAccion(null)
     try {
-      if (modal?.modo === 'editar') await editarRadicado(modal.radicado.id, datos)
-      else setAviso((await crearRadicado(datos)).advertencia ?? '')
+      if (modal?.modo === 'editar') {
+        await editarRadicado(modal.radicado.id, datos)
+      } else {
+        const radicado = await crearRadicado(datos)
+        setAviso(radicado.advertencia ?? '')
+        if (archivos.length) {
+          try {
+            await cargarArchivosDeRadicado(radicado.id, archivos)
+          } catch (fallo) {
+            setErrorAnexos(`El radicado se guardó. Vuelve a adjuntar los archivos desde este detalle. ${fallo.message}`)
+          }
+        }
+        setDetalle(radicado.id)
+      }
       setModal(null)
       radicados.recargar()
     } catch (fallo) {
@@ -727,16 +750,17 @@ export default function Radicacion() {
           tipos={tipos.datos}
           areas={areas.datos}
           entidades={entidades.datos}
-          onCerrar={() => setDetalle(null)}
-          onEditar={puedeEditar ? () => {
-            const radicado = lista.find((fila) => fila.id === detalle) ?? null
+          errorAnexos={errorAnexos}
+          onCerrar={() => { setDetalle(null); setErrorAnexos('') }}
+          onEditar={puedeEditar ? (radicado) => {
             setDetalle(null)
-            if (radicado) setModal({ modo: 'editar', radicado })
+            setErrorAnexos('')
+            setModal({ modo: 'editar', radicado })
           } : null}
-          onEnviarFlujo={() => {
-            const radicado = lista.find((fila) => fila.id === detalle) ?? null
+          onEnviarFlujo={(radicado) => {
             setDetalle(null)
-            if (radicado) setEnviandoAFlujo(radicado)
+            setErrorAnexos('')
+            setEnviandoAFlujo(radicado)
           }}
         />
       ) : null}

@@ -1,16 +1,19 @@
-import { useState } from 'react'
+import { ListaPaginada, TablaPaginada } from '../components/Paginacion.jsx'
+import { useEffect, useRef, useState } from 'react'
 import { Card, Modal, Note, PageHead } from '../components/ui.jsx'
 import { usePeticion } from '../api/usePeticion.js'
 import {
   editarPlantilla,
   listarPlantillas,
   obtenerPlantilla,
+  previsualizarPlantilla,
   reemplazarOrigenesDePlantilla,
   reemplazarVariablesDePlantilla,
   subirPlantilla,
 } from '../api/documentos.js'
 import { formatearFecha } from '../util/formato.js'
 import { IconArchivo, IconInfo, IconOjo, IconAdjuntar } from '../components/Icons.jsx'
+import { useSesion } from '../sesion/SesionProvider.jsx'
 
 /**
  * Plantillas DOCX (HU-035…HU-038).
@@ -25,6 +28,80 @@ const ORIGENES = [
   { valor: 'INTERNO', etiqueta: 'Interno' },
   { valor: 'EXTERNO', etiqueta: 'Externo' },
 ]
+
+const SIN_VALORES = {}
+
+function VistaPrevia({ id, onCerrar }) {
+  const detalle = usePeticion(() => obtenerPlantilla(id), [id])
+  const [valores, setValores] = useState(SIN_VALORES)
+  const [muestra, setMuestra] = useState(SIN_VALORES)
+  const [pagina, setPagina] = useState(0)
+  const encabezado = useRef(null)
+  const previa = usePeticion(() => previsualizarPlantilla(id, muestra), [id, muestra])
+  const paginas = previa.datos?.paginas ?? []
+  const actual = Math.min(pagina, Math.max(0, paginas.length - 1))
+  const variables = detalle.datos?.variables ?? []
+
+  useEffect(() => {
+    encabezado.current?.focus()
+  }, [])
+
+  useEffect(() => {
+    const espera = setTimeout(() => setMuestra(valores), 350)
+    return () => clearTimeout(espera)
+  }, [valores])
+
+  return (
+    <Card className="mt-16">
+      <section aria-label="Vista previa de plantilla">
+        <header className="row between wrap">
+          <h2 ref={encabezado} tabIndex={-1}>Vista previa {detalle.datos?.nombre ? `· ${detalle.datos.nombre}` : ''}</h2>
+          <button className="btn secondary sm" type="button" onClick={onCerrar}>Ocultar vista previa</button>
+        </header>
+        {detalle.error ? <p className="error-message" role="alert">{detalle.error}</p> : null}
+        <div className="plantilla-vista">
+          <aside>
+            <h3>Variables</h3>
+            {variables.length ? (
+              <ListaPaginada filas={variables} etiqueta="variables de la vista previa">
+                {(filas) => (
+                  <div className="stack">
+                    {filas.map(({ etiqueta, campoOrigen, obligatoria }) => (
+                      <label className="field" key={etiqueta}>
+                        <span className="code">{`{{${etiqueta}}}`}</span>
+                        <span className="hint">{campoOrigen}{obligatoria ? ' · Obligatoria al generar' : ''}</span>
+                        <input value={valores[etiqueta] ?? ''} maxLength={500}
+                          placeholder="Valor de ejemplo"
+                          onChange={(e) => setValores((antes) => ({ ...antes, [etiqueta]: e.target.value }))} />
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </ListaPaginada>
+            ) : (
+              <p className="muted small">{detalle.cargando ? 'Cargando variables…' : 'Esta plantilla no tiene variables.'}</p>
+            )}
+          </aside>
+          <div aria-busy={previa.cargando}>
+            <p className="hint">Contenido del PDF. Los valores de ejemplo no se guardan.</p>
+            {previa.error ? <p className="error-message" role="alert">{previa.error}</p> : null}
+            {!paginas.length && previa.cargando ? <p className="muted">Cargando la vista previa…</p> : null}
+            {paginas.length ? (
+              <>
+                <nav className="paginacion row between" aria-label="Páginas del documento">
+                  <button className="btn secondary sm" type="button" disabled={actual === 0} onClick={() => setPagina(actual - 1)}>Anterior</button>
+                  <span className="muted small" aria-live="polite">Página {actual + 1} de {paginas.length}</span>
+                  <button className="btn secondary sm" type="button" disabled={actual + 1 >= paginas.length} onClick={() => setPagina(actual + 1)}>Siguiente</button>
+                </nav>
+                <pre className="plantilla-hoja">{paginas[actual]}</pre>
+              </>
+            ) : null}
+          </div>
+        </div>
+      </section>
+    </Card>
+  )
+}
 
 function ModalVariables({ plantillaId, onCerrar, onGuardado }) {
   const detalle = usePeticion(() => obtenerPlantilla(plantillaId), [plantillaId])
@@ -81,40 +158,42 @@ function ModalVariables({ plantillaId, onCerrar, onGuardado }) {
             Cada variable corresponde a un marcador del DOCX. El campo de origen es el
             metadato del radicado que la precarga al generar el documento.
           </Note>
-          <div className="table-wrap">
-            <table className="data">
-              <thead>
-                <tr><th>Marcador</th><th>Campo del radicado</th><th>Obligatoria</th></tr>
-              </thead>
-              <tbody>
-                {variables.map((variable) => (
-                  <tr key={variable.etiqueta}>
-                    <td><span className="code">{`{{${variable.etiqueta}}}`}</span></td>
-                    <td>
-                      <input
-                        type="text"
-                        aria-label={`Campo de ${variable.etiqueta}`}
-                        value={variable.campoOrigen}
-                        maxLength={80}
-                        onChange={(e) => editar(variable.etiqueta, 'campoOrigen', e.target.value)}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        type="checkbox"
-                        aria-label={`${variable.etiqueta} obligatoria`}
-                        checked={variable.obligatoria}
-                        onChange={(e) => editar(variable.etiqueta, 'obligatoria', e.target.checked)}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <TablaPaginada filas={variables} etiqueta="variables">
+            {(filas) => (
+              <table className="data">
+                <thead>
+                  <tr><th>Marcador</th><th>Campo del radicado</th><th>Obligatoria</th></tr>
+                </thead>
+                <tbody>
+                  {filas.map((variable) => (
+                    <tr key={variable.etiqueta}>
+                      <td><span className="code">{`{{${variable.etiqueta}}}`}</span></td>
+                      <td>
+                        <input
+                          type="text"
+                          aria-label={`Campo de ${variable.etiqueta}`}
+                          value={variable.campoOrigen}
+                          maxLength={80}
+                          onChange={(e) => editar(variable.etiqueta, 'campoOrigen', e.target.value)}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={`${variable.etiqueta} obligatoria`}
+                          checked={variable.obligatoria}
+                          onChange={(e) => editar(variable.etiqueta, 'obligatoria', e.target.checked)}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </TablaPaginada>
             {!variables.length ? (
               <div className="empty">El DOCX no tiene marcadores: agrega `{'{{campo}}'}` y vuelve a subirlo.</div>
             ) : null}
-          </div>
           {error ? <div className="error-message">{error.message}</div> : null}
         </div>
       ) : null}
@@ -228,8 +307,11 @@ function ModalEditar({ plantilla, onCerrar, onGuardado }) {
 }
 
 export default function Plantillas() {
+  const { puede } = useSesion()
+  const administra = puede('plantillas:administrar')
   const lista = usePeticion(listarPlantillas, [])
   const [modal, setModal] = useState(null)
+  const [vista, setVista] = useState(null)
   const [subiendo, setSubiendo] = useState(false)
   const [error, setError] = useState(null)
 
@@ -266,74 +348,84 @@ export default function Plantillas() {
       <PageHead
         title="Plantillas"
         sub="Documentos DOCX con variables que se completan con los metadatos del radicado. Al generar se produce el DOCX y su PDF, y quedan anexos al radicado."
-        actions={[
+        actions={administra ? [
           <label key="s" className={`btn${subiendo ? ' disabled' : ''}`} style={{ cursor: subiendo ? 'wait' : 'pointer' }}>
             <IconAdjuntar size={16} /> {subiendo ? 'Subiendo…' : 'Subir plantilla'}
             <input type="file" accept=".docx" hidden disabled={subiendo} onChange={subir} />
           </label>,
-        ]}
+        ] : []}
       />
 
       {error ? <div className="error-message">{error.message}</div> : null}
       {lista.error ? <div className="error-message">{lista.error}</div> : null}
 
       <Card className="mt-16" tight>
-        <div className="table-wrap">
-          <table className="data">
-            <thead>
-              <tr>
-                <th>Plantilla</th>
-                <th>Variables</th>
-                <th>Orígenes</th>
-                <th>Estado</th>
-                <th style={{ textAlign: 'right' }}>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {plantillas.map((plantilla) => (
-                <tr key={plantilla.id}>
-                  <td>
-                    <strong>{plantilla.nombre}</strong>
-                    <span className="cell-sub">
-                      {plantilla.descripcion ?? `Versión ${plantilla.version} · ${formatearFecha(plantilla.creadoEn)}`}
-                    </span>
-                  </td>
-                  <td className="muted">{plantilla.variables?.length ?? 0}</td>
-                  <td className="muted">{(plantilla.origenes ?? []).join(' · ') || '—'}</td>
-                  <td>
-                    <span className={`badge ${plantilla.estado === 'ACTIVA' ? 'verde' : 'gris'}`}>
-                      {plantilla.estado === 'ACTIVA' ? 'Activa' : 'Inactiva'}
-                    </span>
-                  </td>
-                  <td>
-                    <div className="td-actions">
-                      <button className="btn ghost sm" type="button" onClick={() => setModal({ tipo: 'variables', id: plantilla.id })}>
-                        <IconOjo size={15} /> Variables
-                      </button>
-                      <button className="btn ghost sm" type="button" onClick={() => setModal({ tipo: 'origenes', plantilla })}>
-                        Orígenes
-                      </button>
-                      <button className="btn ghost sm" type="button" onClick={() => setModal({ tipo: 'editar', plantilla })}>
-                        Editar
-                      </button>
-                      <button className="btn ghost sm" type="button" onClick={() => alternarEstado(plantilla)}>
-                        {plantilla.estado === 'ACTIVA' ? 'Desactivar' : 'Activar'}
-                      </button>
-                    </div>
-                  </td>
+        <TablaPaginada filas={plantillas} etiqueta="plantillas">
+          {(filas) => (
+            <table className="data">
+              <thead>
+                <tr>
+                  <th>Plantilla</th>
+                  <th>Variables</th>
+                  <th>Orígenes</th>
+                  <th>Estado</th>
+                  <th style={{ textAlign: 'right' }}>Acciones</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {filas.map((plantilla) => (
+                  <tr key={plantilla.id}>
+                    <td>
+                      <strong>{plantilla.nombre}</strong>
+                      <span className="cell-sub">
+                        {plantilla.descripcion ?? `Versión ${plantilla.version} · ${formatearFecha(plantilla.creadoEn)}`}
+                      </span>
+                    </td>
+                    <td className="muted">{plantilla.variables ?? 0}</td>
+                    <td className="muted">{(plantilla.origenes ?? []).join(' · ') || '—'}</td>
+                    <td>
+                      <span className={`badge ${plantilla.estado === 'ACTIVA' ? 'verde' : 'gris'}`}>
+                        {plantilla.estado === 'ACTIVA' ? 'Activa' : 'Inactiva'}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="td-actions">
+                        <button className="btn ghost sm" type="button" aria-expanded={vista === plantilla.id}
+                          onClick={() => setVista(vista === plantilla.id ? null : plantilla.id)}>
+                          <IconOjo size={15} /> {vista === plantilla.id ? 'Ocultar vista previa' : 'Vista previa'}
+                        </button>
+                        {administra ? <>
+                        <button className="btn ghost sm" type="button" onClick={() => setModal({ tipo: 'variables', id: plantilla.id })}>
+                          Variables
+                        </button>
+                        <button className="btn ghost sm" type="button" onClick={() => setModal({ tipo: 'origenes', plantilla })}>
+                          Orígenes
+                        </button>
+                        <button className="btn ghost sm" type="button" onClick={() => setModal({ tipo: 'editar', plantilla })}>
+                          Editar
+                        </button>
+                        <button className="btn ghost sm" type="button" onClick={() => alternarEstado(plantilla)}>
+                          {plantilla.estado === 'ACTIVA' ? 'Desactivar' : 'Activar'}
+                        </button>
+                        </> : null}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </TablaPaginada>
           {!plantillas.length ? (
             <div className="empty">
               {lista.cargando
                 ? 'Cargando las plantillas…'
-                : 'Todavía no hay plantillas. Sube un DOCX con marcadores como {{asunto}} o {{remitente}}.'}
+                : administra ? 'Todavía no hay plantillas. Sube un DOCX con marcadores como {{asunto}} o {{remitente}}.' : 'Todavía no hay plantillas disponibles.'}
             </div>
           ) : null}
-        </div>
       </Card>
+
+      {vista ? <VistaPrevia key={vista} id={vista} onCerrar={() => setVista(null)} /> : null}
 
       <div className="mt-16">
         <Note icono={<IconInfo size={17} />}>

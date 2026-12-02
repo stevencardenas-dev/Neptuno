@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { conflicto, noEncontrado } from '../errores.js';
 
-const aBuffer = (uuid) => Buffer.from(uuid.replaceAll('-', ''), 'hex');
+const aBuffer = (uuid) => (uuid == null ? null : Buffer.from(uuid.replaceAll('-', ''), 'hex'));
 const aUuid = (buf) => {
   if (buf == null) return null;
   const h = Buffer.from(buf).toString('hex');

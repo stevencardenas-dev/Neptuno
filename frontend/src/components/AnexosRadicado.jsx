@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { Modal } from './ui.jsx'
-import { cargarAnexo, cargarAnexosEnLote, descargarAnexo, eliminarAnexo, listarAnexos } from '../api/documentos.js'
+import { cargarArchivosDeRadicado, descargarAnexo, eliminarAnexo, listarAnexos } from '../api/documentos.js'
 import { usePeticion } from '../api/usePeticion.js'
 import { formatearFecha } from '../util/formato.js'
 import { guardarArchivo, tamanoLegible } from '../util/archivos.js'
 import { IconAdjuntar, IconDescargar, IconInfo, IconPapelera } from './Icons.jsx'
 
 /** Extensiones que acepta el servicio (HU-026); el navegador filtra el diálogo. */
-const ACEPTADOS = '.pdf,.png,.jpg,.jpeg,.docx,.xlsx'
+export const TIPOS_DE_ANEXO = '.pdf,.png,.jpg,.jpeg,.docx,.xlsx'
 
 /**
  * Anexos de un radicado (HU-025…HU-029): adjuntar, listar, descargar y eliminar con
@@ -30,10 +30,7 @@ export function AnexosRadicado({ radicadoId, puedeCargar, puedeEliminar }) {
     setSubiendo(true)
     setError(null)
     try {
-      // HU-027: varios archivos viajan en una sola petición; uno solo va por la ruta
-      // binaria de siempre, que no tiene que codificar el contenido en base64.
-      if (archivos.length === 1) await cargarAnexo(radicadoId, archivos[0])
-      else await cargarAnexosEnLote(radicadoId, archivos)
+      await cargarArchivosDeRadicado(radicadoId, archivos)
       lista.recargar()
     } catch (fallo) {
       setError(fallo)
@@ -79,7 +76,7 @@ export function AnexosRadicado({ radicadoId, puedeCargar, puedeEliminar }) {
             <IconAdjuntar size={15} /> {subiendo ? 'Cargando…' : 'Adjuntar archivo'}
             <input
               type="file"
-              accept={ACEPTADOS}
+              accept={TIPOS_DE_ANEXO}
               multiple
               hidden
               disabled={subiendo}

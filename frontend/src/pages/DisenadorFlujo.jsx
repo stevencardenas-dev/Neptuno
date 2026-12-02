@@ -1,3 +1,4 @@
+import { TablaPaginada } from '../components/Paginacion.jsx'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Card, KV, Modal, Note, PageHead } from '../components/ui.jsx'
@@ -1060,49 +1061,51 @@ export default function DisenadorFlujo() {
       {versiones.length ? (
         <div className="mt-16">
           <Card title="Historial de versiones" sub="Quién y cuándo creó y publicó cada versión" icono={<IconFlujo size={17} />}>
-            <div className="table-wrap">
-              <table className="data">
-                <thead>
-                  <tr>
-                    <th>Versión</th>
-                    <th>Estado</th>
-                    <th>Pasos</th>
-                    <th>Creada</th>
-                    <th>Publicada</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {versiones.map((version) => (
-                    <tr key={version.id}>
-                      <td><strong>Versión {version.numero}</strong></td>
-                      <td>
-                        <span className={`badge ${TONO_VERSION[version.estado] ?? 'gris'}`}>{etiquetaEstadoVersion(version)}</span>
-                      </td>
-                      <td className="muted">{version.pasos}</td>
-                      <td className="muted">
-                        {formatearFechaHora(version.creadoEn)}
-                        <span className="cell-sub">{nombreUsuario(catalogos, version.creadoPor)}</span>
-                      </td>
-                      <td className="muted">
-                        {version.publicadoEn ? formatearFechaHora(version.publicadoEn) : '—'}
-                        {version.publicadoPor ? <span className="cell-sub">{nombreUsuario(catalogos, version.publicadoPor)}</span> : null}
-                      </td>
-                      <td>
-                        <button
-                          className="btn secondary"
-                          type="button"
-                          disabled={guardando || grafo.version?.numero === version.numero}
-                          onClick={() => verVersion(version.numero)}
-                        >
-                          {grafo.version?.numero === version.numero ? 'Viendo' : 'Ver'}
-                        </button>
-                      </td>
+            <TablaPaginada filas={versiones} etiqueta="versiones">
+              {(filas) => (
+                <table className="data">
+                  <thead>
+                    <tr>
+                      <th>Versión</th>
+                      <th>Estado</th>
+                      <th>Pasos</th>
+                      <th>Creada</th>
+                      <th>Publicada</th>
+                      <th />
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {filas.map((version) => (
+                      <tr key={version.id}>
+                        <td><strong>Versión {version.numero}</strong></td>
+                        <td>
+                          <span className={`badge ${TONO_VERSION[version.estado] ?? 'gris'}`}>{etiquetaEstadoVersion(version)}</span>
+                        </td>
+                        <td className="muted">{version.pasos}</td>
+                        <td className="muted">
+                          {formatearFechaHora(version.creadoEn)}
+                          <span className="cell-sub">{nombreUsuario(catalogos, version.creadoPor)}</span>
+                        </td>
+                        <td className="muted">
+                          {version.publicadoEn ? formatearFechaHora(version.publicadoEn) : '—'}
+                          {version.publicadoPor ? <span className="cell-sub">{nombreUsuario(catalogos, version.publicadoPor)}</span> : null}
+                        </td>
+                        <td>
+                          <button
+                            className="btn secondary"
+                            type="button"
+                            disabled={guardando || grafo.version?.numero === version.numero}
+                            onClick={() => verVersion(version.numero)}
+                          >
+                            {grafo.version?.numero === version.numero ? 'Viendo' : 'Ver'}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </TablaPaginada>
           </Card>
         </div>
       ) : null}

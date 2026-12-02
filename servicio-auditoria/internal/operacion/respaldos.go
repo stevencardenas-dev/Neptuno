@@ -95,11 +95,11 @@ func (s *Servicio) GuardarProgramacion(ctx context.Context, programacion Program
 }
 
 // ListarRespaldos devuelve las ejecuciones recientes.
-func (s *Servicio) ListarRespaldos(ctx context.Context, limite int) ([]Respaldo, error) {
+func (s *Servicio) ListarRespaldos(ctx context.Context, limite, desplazamiento int) ([]Respaldo, error) {
 	if limite <= 0 {
 		limite = 25
 	}
-	return s.repositorio.ListarRespaldos(ctx, limite)
+	return s.repositorio.ListarRespaldos(ctx, limite, desplazamiento)
 }
 
 // ObtenerRespaldo devuelve una ejecución por su id.
@@ -302,11 +302,11 @@ func (s *Servicio) SolicitarRestauracion(ctx context.Context, respaldoID, motivo
 }
 
 // ListarRestauraciones devuelve las solicitudes recientes.
-func (s *Servicio) ListarRestauraciones(ctx context.Context, limite int) ([]Restauracion, error) {
+func (s *Servicio) ListarRestauraciones(ctx context.Context, limite, desplazamiento int) ([]Restauracion, error) {
 	if limite <= 0 {
 		limite = 25
 	}
-	return s.repositorio.ListarRestauraciones(ctx, limite)
+	return s.repositorio.ListarRestauraciones(ctx, limite, desplazamiento)
 }
 
 // Restaurar carga el respaldo sobre las bases, después de que otra persona lo confirmó.

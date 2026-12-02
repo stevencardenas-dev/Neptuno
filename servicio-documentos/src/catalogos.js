@@ -33,9 +33,6 @@ export function crearClienteCatalogos(baseUrl, claveServicios = null) {
       ? leer(`/interno/usuarios/${id}/contexto-acceso`, null, { 'X-Servicio-Clave': claveServicios })
       : null,
     /** Destinatario de una copia: un usuario inactivo o dado de baja no cuenta. */
-    usuario: async (id, token) => {
-      const usuario = await leer(`/usuarios/${id}`, token);
-      return usuario && !usuario.eliminadoEn && usuario.estado !== 'INACTIVO' ? usuario : null;
-    },
+    usuario: (id, token) => leer(`/usuarios/destinatarios/${id}`, token),
   };
 }

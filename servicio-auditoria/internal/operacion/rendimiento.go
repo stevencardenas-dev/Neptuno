@@ -140,11 +140,11 @@ func (s *Servicio) CapturarRendimiento(ctx context.Context, servicio string) ([]
 }
 
 // ListarMediciones devuelve las capturas guardadas.
-func (s *Servicio) ListarMediciones(ctx context.Context, servicio string, limite int) ([]Medicion, error) {
+func (s *Servicio) ListarMediciones(ctx context.Context, servicio string, limite, desplazamiento int) ([]Medicion, error) {
 	if limite <= 0 {
 		limite = 100
 	}
-	return s.repositorio.ListarMediciones(ctx, servicio, limite)
+	return s.repositorio.ListarMediciones(ctx, servicio, limite, desplazamiento)
 }
 
 // RegistrarPruebaCarga valida y guarda el resultado de una prueba (HU-085).
@@ -182,11 +182,11 @@ func (s *Servicio) RegistrarPruebaCarga(ctx context.Context, prueba PruebaCarga,
 }
 
 // ListarPruebasCarga devuelve las pruebas ejecutadas.
-func (s *Servicio) ListarPruebasCarga(ctx context.Context, limite int) ([]PruebaCarga, error) {
+func (s *Servicio) ListarPruebasCarga(ctx context.Context, limite, desplazamiento int) ([]PruebaCarga, error) {
 	if limite <= 0 {
 		limite = 25
 	}
-	return s.repositorio.ListarPruebasCarga(ctx, limite)
+	return s.repositorio.ListarPruebasCarga(ctx, limite, desplazamiento)
 }
 
 // percentil devuelve el percentil pedido de una lista de milisegundos, sin modificar la

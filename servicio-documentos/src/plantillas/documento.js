@@ -42,18 +42,9 @@ export function marcadoresDe(xml) {
 
 /** Aplica los valores a un XML. Deja el marcador intacto si no hay valor. */
 export function renderizarXml(xml, valores) {
-  let resultado = xml;
-  for (const [clave, valor] of Object.entries(valores)) {
-    if (valor === undefined || valor === null) continue;
-    const texto = escaparXml(valor).replace(/[\r\n]+/g, ' ');
-    const etiqueta = clave.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    // Caso normal: el marcador está entero en un solo run.
-    resultado = resultado.replace(new RegExp(`\\{\\{\\s*${etiqueta}\\s*\\}\\}`, 'g'), texto);
-  }
-  // Marcador partido en varios runs: se limpian las etiquetas internas para reconocerlo.
-  return resultado.replace(/\{\{([\s\S]{0,200}?)\}\}/g, (completo, interior) => {
+  return xml.replace(/\{\{([\s\S]{0,200}?)\}\}/g, (completo, interior) => {
     const etiqueta = interior.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
-    const valor = valores[etiqueta];
+    const valor = Object.hasOwn(valores, etiqueta) ? valores[etiqueta] : null;
     if (valor === undefined || valor === null) return completo;
     return escaparXml(valor).replace(/[\r\n]+/g, ' ');
   });
@@ -82,10 +73,10 @@ export async function marcadoresDeDocx(contenido) {
 }
 
 /** Texto legible del DOCX renderizado (párrafos y celdas), base del PDF. */
-export async function textoDeDocx(contenido) {
+export async function textoDeDocx(contenido, valores = {}) {
   const zip = await JSZip.loadAsync(contenido);
   const xml = await zip.file('word/document.xml').async('string');
-  const texto = xml
+  const texto = renderizarXml(xml, valores)
     .replace(/<w:tab[^>]*\/>/g, '\t')
     .replace(/<w:br[^>]*\/>/g, '\n')
     .replace(/<\/w:p>/g, '\n')
@@ -114,6 +105,16 @@ function lineasDe(texto, ancho = 92) {
   return lineas;
 }
 
+export function paginasDeTexto(texto) {
+  const porPagina = 56;
+  const lineas = lineasDe(texto);
+  const paginas = [];
+  for (let i = 0; i < Math.max(1, lineas.length); i += porPagina) {
+    paginas.push(lineas.slice(i, i + porPagina));
+  }
+  return paginas;
+}
+
 /** Escapa el texto para una cadena literal PDF. */
 function cadenaPdf(texto) {
   return String(texto)
@@ -131,12 +132,7 @@ export function crearPdf(texto, titulo = 'Documento') {
   const ancho = 595;
   const alto = 842;
   const margen = 50;
-  const porPagina = 56;
-  const lineas = lineasDe(texto);
-  const paginas = [];
-  for (let i = 0; i < Math.max(1, lineas.length); i += porPagina) {
-    paginas.push(lineas.slice(i, i + porPagina));
-  }
+  const paginas = paginasDeTexto(texto);
 
   const objetos = [];
   const paginaIds = [];

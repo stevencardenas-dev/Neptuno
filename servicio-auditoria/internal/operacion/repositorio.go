@@ -133,11 +133,11 @@ func (r *Repositorio) FinalizarRespaldo(ctx context.Context, id, estado, ubicaci
 }
 
 // ListarRespaldos devuelve las últimas ejecuciones, de la más reciente a la más antigua.
-func (r *Repositorio) ListarRespaldos(ctx context.Context, limite int) ([]Respaldo, error) {
+func (r *Repositorio) ListarRespaldos(ctx context.Context, limite, desplazamiento int) ([]Respaldo, error) {
 	const consulta = `select id, programacion_id, estado, bases_incluidas, ubicacion, tamano_bytes,
 		checksum_sha256, iniciado_por, iniciado_en, finalizado_en, expira_en, mensaje_error
-		from respaldo order by iniciado_en desc limit ?`
-	filas, err := r.base.QueryContext(ctx, consulta, limite)
+		from respaldo order by iniciado_en desc, id desc limit ? offset ?`
+	filas, err := r.base.QueryContext(ctx, consulta, limite, desplazamiento)
 	if err != nil {
 		return nil, fmt.Errorf("no se pudieron listar los respaldos: %w", err)
 	}
@@ -238,11 +238,11 @@ func (r *Repositorio) CrearRestauracion(ctx context.Context, restauracion Restau
 }
 
 // ListarRestauraciones devuelve las solicitudes, de la más reciente a la más antigua.
-func (r *Repositorio) ListarRestauraciones(ctx context.Context, limite int) ([]Restauracion, error) {
+func (r *Repositorio) ListarRestauraciones(ctx context.Context, limite, desplazamiento int) ([]Restauracion, error) {
 	const consulta = `select id, respaldo_id, estado, motivo, solicitada_por, solicitada_en,
 		confirmada_por, iniciada_en, finalizada_en, resultado
-		from restauracion order by solicitada_en desc limit ?`
-	filas, err := r.base.QueryContext(ctx, consulta, limite)
+		from restauracion order by solicitada_en desc, id desc limit ? offset ?`
+	filas, err := r.base.QueryContext(ctx, consulta, limite, desplazamiento)
 	if err != nil {
 		return nil, fmt.Errorf("no se pudieron listar las restauraciones: %w", err)
 	}
@@ -326,7 +326,7 @@ func (r *Repositorio) GuardarMediciones(ctx context.Context, mediciones []Medici
 }
 
 // ListarMediciones devuelve las capturas guardadas, de la más reciente a la más antigua.
-func (r *Repositorio) ListarMediciones(ctx context.Context, servicio string, limite int) ([]Medicion, error) {
+func (r *Repositorio) ListarMediciones(ctx context.Context, servicio string, limite, desplazamiento int) ([]Medicion, error) {
 	consulta := `select id, servicio, metodo, ruta, ventana_desde, ventana_hasta, solicitudes,
 		p50_ms, p95_ms, p99_ms, limite_ms, cumple from medicion_rendimiento`
 	argumentos := []any{}
@@ -334,8 +334,8 @@ func (r *Repositorio) ListarMediciones(ctx context.Context, servicio string, lim
 		consulta += " where servicio = ?"
 		argumentos = append(argumentos, servicio)
 	}
-	consulta += " order by ventana_desde desc limit ?"
-	argumentos = append(argumentos, limite)
+	consulta += " order by ventana_desde desc, id desc limit ? offset ?"
+	argumentos = append(argumentos, limite, desplazamiento)
 
 	filas, err := r.base.QueryContext(ctx, consulta, argumentos...)
 	if err != nil {
@@ -390,12 +390,12 @@ func (r *Repositorio) CrearPruebaCarga(ctx context.Context, prueba PruebaCarga) 
 }
 
 // ListarPruebasCarga devuelve las pruebas ejecutadas, de la más reciente a la más antigua.
-func (r *Repositorio) ListarPruebasCarga(ctx context.Context, limite int) ([]PruebaCarga, error) {
+func (r *Repositorio) ListarPruebasCarga(ctx context.Context, limite, desplazamiento int) ([]PruebaCarga, error) {
 	const consulta = `select id, escenario, herramienta, usuarios_concurrentes, duracion_segundos,
 		total_solicitudes, solicitudes_fallidas, solicitudes_por_seg, p95_ms, p99_ms, limite_ms,
 		cumple, reporte_clave, ejecutada_por, ejecutada_en
-		from prueba_carga order by ejecutada_en desc limit ?`
-	filas, err := r.base.QueryContext(ctx, consulta, limite)
+		from prueba_carga order by ejecutada_en desc, id desc limit ? offset ?`
+	filas, err := r.base.QueryContext(ctx, consulta, limite, desplazamiento)
 	if err != nil {
 		return nil, fmt.Errorf("no se pudieron listar las pruebas de carga: %w", err)
 	}

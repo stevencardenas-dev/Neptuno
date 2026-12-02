@@ -5,6 +5,7 @@ import { readdirSync } from 'node:fs';
 import mysql from 'mysql2/promise';
 import { migrar } from '../src/migrar.js';
 import { crearRepositorioMysql } from '../src/radicados/repositorio-mysql.js';
+import { crearRepositorioAnexos } from '../src/anexos/repositorio-mysql.js';
 import { fechaLocal } from '../src/radicados/codigo.js';
 
 // Prueba el repositorio contra un MySQL real. Se omite si no se define PRUEBA_MYSQL_HOST
@@ -109,5 +110,23 @@ describe('repositorio MySQL', { skip: !activo && 'define PRUEBA_MYSQL_HOST para 
     assert.equal(pendientes[0].entidad, 'radicado');
     await repo.marcarPublicados(pendientes.map((e) => e.id));
     assert.equal((await repo.eventosPendientes(1000)).length, 0);
+  });
+
+  it('guarda un anexo de radicado con el dueño de expediente nulo', async () => {
+    const radicado = await repo.insertar(datos(), { fecha: '2026-12-04' }, evento('radicado.creado'));
+    const anexos = crearRepositorioAnexos(pool);
+    const [anexo] = await anexos.insertarLote([{
+      radicadoId: radicado.id,
+      nombreOriginal: 'soporte.pdf',
+      extension: 'pdf',
+      tipoMime: 'application/pdf',
+      tamanoBytes: 128,
+      objetoClave: `prueba/${randomUUID()}.pdf`,
+      hashSha256: 'a'.repeat(64),
+    }], { id: radicado.radicadoPor, correo: 'radicador@neptuno.demo' });
+
+    assert.equal(anexo.radicadoId, radicado.id);
+    assert.equal(anexo.documentoExpedienteId, null);
+    assert.equal((await anexos.listar(radicado.id))[0].id, anexo.id);
   });
 });
