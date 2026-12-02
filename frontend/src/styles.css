@@ -1318,6 +1318,18 @@ textarea:-webkit-autofill:focus {
 .check input[type='checkbox'] { width: 16px; height: 16px; accent-color: var(--azul); flex-shrink: 0; }
 .lista-checks { display: grid; gap: 6px; }
 
+.expediente-cabecera {
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  align-items: stretch;
+}
+.expediente-arbol .arbol { max-height: 18rem; overflow: auto; }
+.expediente-carpeta .card-head { flex-wrap: wrap; }
+.expediente-carpeta .card-head p { overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+  .expediente-cabecera { grid-template-columns: minmax(0, 1fr); }
+}
+
 .arbol { list-style: none; margin: 0; padding: 6px; display: grid; gap: 2px; }
 .arbol ul { list-style: none; margin: 0; padding: 0; }
 .arbol-nodo {

@@ -37,6 +37,7 @@ function Rama({ nodo, nivel, seleccionada, onSeleccionar }) {
       <button
         type="button"
         className={`arbol-nodo${seleccionada === nodo.id ? ' activo' : ''}`}
+        aria-pressed={seleccionada === nodo.id}
         style={{ paddingLeft: `${10 + nivel * 16}px` }}
         onClick={() => onSeleccionar(nodo.id)}
       >
@@ -347,8 +348,8 @@ export default function Expediente() {
         </div>
       ) : null}
 
-      <div className="grid grid-side mt-16">
-        <Card title="Árbol del expediente" icono={<IconCarpeta size={17} />} tight>
+      <div className="grid expediente-cabecera mt-16">
+        <Card title="Árbol del expediente" icono={<IconCarpeta size={17} />} className="expediente-arbol" tight>
           {arbol.cargando ? <div className="empty">Cargando las carpetas…</div> : null}
           {!arbol.cargando && !raices.length ? (
             <div className="empty">
@@ -364,105 +365,108 @@ export default function Expediente() {
           ) : null}
         </Card>
 
-        <div className="stack">
-          {carpeta ? (
-            <>
-              <Card
-                title={carpeta.nombre}
-                sub={carpeta.ruta}
-                actions={[
-                  carga ? (
-                    <button key="d" className="btn secondary sm" type="button" onClick={() => setModal({ tipo: 'documento' })}>
-                      <IconArchivo size={15} /> Documento
-                    </button>
-                  ) : null,
-                  administra ? (
-                    <button key="s" className="btn secondary sm" type="button" onClick={() => setModal({ tipo: 'carpeta', padre: carpeta })}>
-                      <IconMas size={15} /> Subcarpeta
-                    </button>
-                  ) : null,
-                  administra ? (
-                    <button key="a" className="btn ghost sm" type="button" onClick={() => setModal({ tipo: 'accesos' })}>
-                      Accesos
-                    </button>
-                  ) : null,
-                ]}
-              >
-                <KV items={[
-                  { k: 'Nivel', v: NOMBRE_NIVEL[carpeta.nivel] ?? carpeta.nivel },
-                  { k: 'Tipo de expediente', v: carpeta.tipoExpediente ?? '—' },
-                  { k: 'Subcarpetas', v: carpeta.carpetas.length },
-                  { k: 'Radicados archivados', v: carpeta.radicados.length },
-                ]} />
+        {carpeta ? (
+          <Card
+            title={carpeta.nombre}
+            className="expediente-carpeta"
+            sub={carpeta.ruta}
+            actions={[
+              carga && carpeta.nivel !== 'VER' ? (
+                <button key="d" className="btn secondary sm" type="button" onClick={() => setModal({ tipo: 'documento' })}>
+                  <IconArchivo size={15} /> Documento
+                </button>
+              ) : null,
+              administra ? (
+                <button key="s" className="btn secondary sm" type="button" onClick={() => setModal({ tipo: 'carpeta', padre: carpeta })}>
+                  <IconMas size={15} /> Subcarpeta
+                </button>
+              ) : null,
+              administra ? (
+                <button key="a" className="btn ghost sm" type="button" onClick={() => setModal({ tipo: 'accesos' })}>
+                  Accesos
+                </button>
+              ) : null,
+            ]}
+          >
+            <KV items={[
+              { k: 'Nivel', v: NOMBRE_NIVEL[carpeta.nivel] ?? carpeta.nivel },
+              { k: 'Tipo de expediente', v: carpeta.tipoExpediente ?? '—' },
+              { k: 'Subcarpetas', v: carpeta.carpetas.length },
+              { k: 'Radicados archivados', v: carpeta.radicados.length },
+            ]} />
 
-                {administra ? (
-                  <div className="row" style={{ marginTop: 12 }}>
-                    <button
-                      className="btn ghost sm"
-                      type="button"
-                      onClick={() => setModal({ tipo: 'editar', carpeta })}
-                    >
-                      Renombrar
-                    </button>
-                    <button className="btn ghost sm danger" type="button" onClick={desactivar}>
-                      Desactivar carpeta
-                    </button>
-                  </div>
-                ) : null}
-              </Card>
-
-              <Card title="Documentos No radicables" icono={<IconArchivo size={17} />} tight>
-                <TablaPaginada key={carpeta.id} filas={carpeta.documentos} etiqueta="documentos de la carpeta">
-                  {(filas) => (
-                    <table className="data">
-                      <thead>
-                        <tr><th>Consecutivo</th><th>Título</th><th>Cargado</th></tr>
-                      </thead>
-                      <tbody>
-                        {filas.map((documento) => (
-                          <tr key={documento.id}>
-                            <td><span className="code">{String(documento.consecutivo).padStart(4, '0')}</span></td>
-                            <td>
-                              <strong>{documento.titulo}</strong>
-                              {documento.descripcion ? <span className="cell-sub">{documento.descripcion}</span> : null}
-                            </td>
-                            <td className="muted">{formatearFecha(documento.cargadoEn)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                </TablaPaginada>
-                  {!carpeta.documentos.length ? <div className="empty">Todavía no hay documentos en esta carpeta.</div> : null}
-              </Card>
-
-              <Card title="Radicados archivados" tight>
-                <TablaPaginada key={carpeta.id} filas={carpeta.radicados} etiqueta="radicados de la carpeta">
-                  {(filas) => (
-                    <table className="data">
-                      <thead>
-                        <tr><th>Radicado</th><th>Asunto</th><th>Estado</th></tr>
-                      </thead>
-                      <tbody>
-                        {filas.map((radicado) => (
-                          <tr key={radicado.id}>
-                            <td><span className="code">{radicado.codigo}</span></td>
-                            <td>{radicado.asunto}</td>
-                            <td className="muted">{radicado.estado}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                </TablaPaginada>
-                  {!carpeta.radicados.length ? <div className="empty">Ningún radicado se ha archivado aquí.</div> : null}
-              </Card>
-            </>
-          ) : (
-            <Card><div className="empty">Elige una carpeta del árbol para ver su contenido.</div></Card>
-          )}
-        </div>
+            {administra ? (
+              <div className="row" style={{ marginTop: 12 }}>
+                <button
+                  className="btn ghost sm"
+                  type="button"
+                  onClick={() => setModal({ tipo: 'editar', carpeta })}
+                >
+                  Renombrar
+                </button>
+                <button className="btn ghost sm danger" type="button" onClick={desactivar}>
+                  Desactivar carpeta
+                </button>
+              </div>
+            ) : null}
+          </Card>
+        ) : (
+          <Card><div className="empty">Elige una carpeta del árbol para ver su contenido.</div></Card>
+        )}
       </div>
+
+      {carpeta ? (
+        <div className="stack mt-16">
+          <Card title="Radicados archivados" tight>
+            {carpeta.radicados.length ? (
+              <TablaPaginada key={carpeta.id} filas={carpeta.radicados} etiqueta="radicados de la carpeta">
+                {(filas) => (
+                  <table className="data">
+                    <thead>
+                      <tr><th>Radicado</th><th>Asunto</th><th>Estado</th></tr>
+                    </thead>
+                    <tbody>
+                      {filas.map((radicado) => (
+                        <tr key={radicado.id}>
+                          <td><span className="code">{radicado.codigo}</span></td>
+                          <td>{radicado.asunto}</td>
+                          <td className="muted">{radicado.estado}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </TablaPaginada>
+            ) : <div className="empty">Ningún radicado se ha archivado aquí.</div>}
+          </Card>
+
+          <Card title="Documentos No radicables" icono={<IconArchivo size={17} />} tight>
+            {carpeta.documentos.length ? (
+              <TablaPaginada key={carpeta.id} filas={carpeta.documentos} etiqueta="documentos de la carpeta">
+                {(filas) => (
+                  <table className="data">
+                    <thead>
+                      <tr><th>Consecutivo</th><th>Título</th><th>Cargado</th></tr>
+                    </thead>
+                    <tbody>
+                      {filas.map((documento) => (
+                        <tr key={documento.id}>
+                          <td><span className="code">{String(documento.consecutivo).padStart(4, '0')}</span></td>
+                          <td>
+                            <strong>{documento.titulo}</strong>
+                            {documento.descripcion ? <span className="cell-sub">{documento.descripcion}</span> : null}
+                          </td>
+                          <td className="muted">{formatearFecha(documento.cargadoEn)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </TablaPaginada>
+            ) : <div className="empty">Todavía no hay documentos en esta carpeta.</div>}
+          </Card>
+        </div>
+      ) : null}
 
       <div className="mt-16">
         <Note icono={<IconInfo size={17} />}>
