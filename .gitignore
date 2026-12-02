@@ -26,3 +26,10 @@ Thumbs.db
 # Herramientas locales (asistentes, lanzadores del editor)
 .freebuff/
 .claude/
+
+# Credenciales de demo (nunca al repositorio)
+/cuentas.txt
+/cuentas-demo.txt
+
+# Entregas y exports personales (no van al repositorio)
+/entregas-microservicio/
