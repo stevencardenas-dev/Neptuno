@@ -143,6 +143,20 @@ export function crearServicioPlantillas({ repo, anexos, almacen }) {
       return { paginas: paginasDeTexto(texto).map((lineas) => lineas.join('\n')) };
     },
 
+    /**
+     * Vista previa descargable en PDF desde el catálogo de plantillas. Se renderiza el DOCX
+     * con el nombre de cada campo como valor de muestra («Metadato: asunto»), así se ve la
+     * maqueta completa —logo, encabezado y pie— sin depender de un radicado.
+     */
+    async vistaPreviaPdf(plantillaId) {
+      const plantilla = await exigirPlantilla(plantillaId);
+      const valores = Object.fromEntries(
+        plantilla.variables.map(({ etiqueta, campoOrigen }) => [etiqueta, `(${campoOrigen})`]),
+      );
+      const docx = await renderizarDocx(await leerOriginal(plantilla), valores);
+      return crearPdf(await textoDeDocx(docx), plantilla.nombre);
+    },
+
     /** HU-037: renderiza sin guardar, para que el radicador vea el documento antes de anexarlo. */
     async vistaPrevia(actor, plantillaId, cuerpo) {
       const { radicadoId, datos: datosRecibidos } = cuerpo;

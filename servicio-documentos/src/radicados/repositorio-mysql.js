@@ -112,6 +112,12 @@ export function crearRepositorioMysql(pool) {
 
     obtener: (id) => leer(pool, id),
 
+    /** Archiva un radicado recién creado en la carpeta del expediente que le corresponde. */
+    async moverACarpeta(id, carpetaId) {
+      await pool.execute('update radicado set carpeta_id = ? where id = ?', [aBuffer(carpetaId), aBuffer(id)]);
+      return leer(pool, id);
+    },
+
     async buscar(f) {
       const donde = [];
       const params = [];

@@ -34,6 +34,8 @@ export const esquemaCrear = z
     folios: campos.folios.default(1),
     // Flujo de trabajo con el que arranca el trámite del radicado; es opcional.
     flujoId: uuid('El flujo').nullable().optional(),
+    // Al radicar, archivar el documento en /área/flujo/radicado del expediente.
+    guardarEnExpediente: z.boolean().optional(),
   })
   .strict();
 

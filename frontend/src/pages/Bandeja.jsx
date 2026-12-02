@@ -28,6 +28,17 @@ const ACCIONES = {
   LIBERAR: 'Liberó la tarea',
 }
 
+/**
+ * Regla de negocio de cada botón, dicha donde está el botón. La explicación no depende de
+ * lo que pasó antes en el recorrido: quien decide ve qué mueve cada acción y qué exige.
+ */
+const REGLAS = {
+  APROBAR: (destino) => `Aprueba este paso y deja la tarea en «${destino}». No exige observación.`,
+  ENVIAR: (destino) => `Cierra este paso y pasa la tarea a «${destino}». No exige observación.`,
+  DEVOLVER: (destino) => `Devuelve el trámite a «${destino}». Exige una observación de 3 caracteres o más.`,
+  CANCELAR: (destino) => `Cancela el trámite: termina en «${destino}» y el radicado vuelve a Radicado. Exige observación.`,
+}
+
 /** Plazo de la tarea: el semáforo se calcula contra `venceEn` (HU-073, HU-074). */
 function plazo(tarea) {
   if (!tarea.venceEn) return { tono: 'gris', texto: 'Sin plazo' }
@@ -223,6 +234,24 @@ function AtenderTarea({ tarea, onCerrar, onHecho, puedeFirmar }) {
           ) : null}
 
           {propia && acciones.length ? (
+            <div className="dato">
+              <span className="k">Qué hace cada botón</span>
+              <ul className="reglas-accion">
+                {acciones.map((accion) => (
+                  <li key={accion.transicionId}>
+                    <strong>{accion.etiqueta}</strong>
+                    <span>{(REGLAS[accion.accion] ?? (() => 'Mueve el trámite al paso siguiente.'))(accion.destinoNombre)}</span>
+                  </li>
+                ))}
+              </ul>
+              <span className="hint">
+                «Devolver» y «Cancelar» piden la observación antes de habilitarse: sin ella el
+                botón queda bloqueado.{bloqueaFirma ? ' Este paso también exige tu firma electrónica.' : ''}
+              </span>
+            </div>
+          ) : null}
+
+          {propia && acciones.length ? (
             <div className="field">
               <label htmlFor="tarea-observacion">Observación</label>
               <textarea
@@ -231,7 +260,7 @@ function AtenderTarea({ tarea, onCerrar, onHecho, puedeFirmar }) {
                 maxLength={2000}
                 value={observacion}
                 onChange={(e) => setObservacion(e.target.value)}
-                placeholder="Obligatoria al devolver o cancelar; opcional al aprobar."
+                placeholder={exigeFirma && !yaFirmada ? 'Firma primero para habilitar las acciones.' : 'Obligatoria al devolver o cancelar; opcional al aprobar.'}
               />
               <span className="hint">La observación queda en el recorrido del trámite y en la bitácora.</span>
             </div>

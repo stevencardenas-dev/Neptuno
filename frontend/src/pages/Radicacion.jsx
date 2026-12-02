@@ -200,6 +200,8 @@ function FormularioRadicado({ radicado, tipos, areas, entidades, expediente, car
   const [areaId, setAreaId] = useState(radicado?.areaId ?? '')
   const [entidadId, setEntidadId] = useState(radicado?.entidadId ?? '')
   const [carpetaId, setCarpetaId] = useState(radicado?.carpetaId ?? '')
+  // Al radicar, el documento se archiva en /área/flujo/código salvo que se desmarque.
+  const [guardarEnExpediente, setGuardarEnExpediente] = useState(!esEdicion)
   const [asunto, setAsunto] = useState(radicado?.asunto ?? '')
   const [remitente, setRemitente] = useState(radicado?.remitente ?? '')
   const [destinatario, setDestinatario] = useState(radicado?.destinatario ?? '')
@@ -234,6 +236,8 @@ function FormularioRadicado({ radicado, tipos, areas, entidades, expediente, car
       comentarios: comentarios.trim() || null,
     }
     if (puedeArchivar && carpetaId !== (carpetaActual ?? '')) datos.carpetaId = carpetaId || null
+    // La ruta automática solo aplica si no se eligió una carpeta a mano.
+    if (!esEdicion && guardarEnExpediente && !carpetaId) datos.guardarEnExpediente = true
     if (esEdicion) {
       // HU-021: el código y el origen no se editan; la clase solo con su permiso. La
       // versión viaja para que dos ediciones a la vez no se pisen.
@@ -438,7 +442,25 @@ function FormularioRadicado({ radicado, tipos, areas, entidades, expediente, car
           </div>
         ) : null}
 
-        {puedeArchivar ? (
+        {!esEdicion ? (
+          <div className="field">
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={guardarEnExpediente}
+                onChange={(e) => setGuardarEnExpediente(e.target.checked)}
+              />
+              <span>Guardar en el expediente</span>
+            </label>
+            <span className="hint">
+              {guardarEnExpediente
+                ? 'Queda en /Área/Flujo/Código; las carpetas que falten se crean al guardar.'
+                : 'El documento se radica sin archivar en una carpeta.'}
+            </span>
+          </div>
+        ) : null}
+
+        {puedeArchivar && !guardarEnExpediente ? (
           <div className="field">
             <label htmlFor="radicado-carpeta">Carpeta del expediente</label>
             <select id="radicado-carpeta" value={carpetaId}

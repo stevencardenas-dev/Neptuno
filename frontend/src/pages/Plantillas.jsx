@@ -2,6 +2,7 @@ import { ListaPaginada, TablaPaginada } from '../components/Paginacion.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { Card, Modal, Note, PageHead } from '../components/ui.jsx'
 import { usePeticion } from '../api/usePeticion.js'
+import { descargarVistaPreviaPlantilla } from '../api/plantillas.js'
 import {
   editarPlantilla,
   listarPlantillas,
@@ -12,7 +13,7 @@ import {
   subirPlantilla,
 } from '../api/documentos.js'
 import { formatearFecha } from '../util/formato.js'
-import { IconArchivo, IconInfo, IconOjo, IconAdjuntar } from '../components/Icons.jsx'
+import { IconArchivo, IconDescargar, IconInfo, IconOjo, IconAdjuntar } from '../components/Icons.jsx'
 import { useSesion } from '../sesion/SesionProvider.jsx'
 
 /**
@@ -313,6 +314,7 @@ export default function Plantillas() {
   const [modal, setModal] = useState(null)
   const [vista, setVista] = useState(null)
   const [subiendo, setSubiendo] = useState(false)
+  const [descargando, setDescargando] = useState('')
   const [error, setError] = useState(null)
 
   const plantillas = lista.datos ?? []
@@ -330,6 +332,27 @@ export default function Plantillas() {
     } finally {
       setSubiendo(false)
       evento.target.value = ''
+    }
+  }
+
+  /** La maqueta con los campos de muestra, para revisarla sin abrir Word. */
+  async function descargarPdf(plantilla) {
+    setDescargando(plantilla.id)
+    setError(null)
+    try {
+      const { blob } = await descargarVistaPreviaPlantilla(plantilla.id)
+      const url = URL.createObjectURL(blob)
+      const enlace = document.createElement('a')
+      enlace.href = url
+      enlace.download = `${plantilla.nombre}.pdf`
+      document.body.append(enlace)
+      enlace.click()
+      enlace.remove()
+      URL.revokeObjectURL(url)
+    } catch (fallo) {
+      setError(fallo)
+    } finally {
+      setDescargando('')
     }
   }
 
@@ -393,6 +416,11 @@ export default function Plantillas() {
                         <button className="btn ghost sm" type="button" aria-expanded={vista === plantilla.id}
                           onClick={() => setVista(vista === plantilla.id ? null : plantilla.id)}>
                           <IconOjo size={15} /> {vista === plantilla.id ? 'Ocultar vista previa' : 'Vista previa'}
+                        </button>
+                        <button className="btn ghost sm" type="button" disabled={descargando === plantilla.id}
+                          title="Descargar la maqueta en PDF con los campos de muestra"
+                          onClick={() => descargarPdf(plantilla)}>
+                          <IconDescargar size={15} /> {descargando === plantilla.id ? 'Generando…' : 'PDF'}
                         </button>
                         {administra ? <>
                         <button className="btn ghost sm" type="button" onClick={() => setModal({ tipo: 'variables', id: plantilla.id })}>

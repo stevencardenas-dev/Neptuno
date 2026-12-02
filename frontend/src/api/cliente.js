@@ -167,8 +167,8 @@ function nombreDe(respuesta) {
  * Descarga un archivo del servicio y lo entrega como Blob, renovando el token si hace
  * falta (mismo criterio que `peticion`, que solo sabe leer JSON).
  */
-export async function descargar(ruta, { base = BASE } = {}) {
-  const opciones = { metodo: 'GET', base }
+export async function descargar(ruta, { base = BASE, metodo = 'GET', cuerpo } = {}) {
+  const opciones = { metodo, base, cuerpo }
   let respuesta = await enviar(ruta, opciones)
 
   if (respuesta.status === 401 && await renovarAcceso()) {

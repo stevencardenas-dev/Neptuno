@@ -40,7 +40,7 @@ export function crearServicioRadicados({ repo, catalogos, workflow = null, exped
   return {
     /** HU-017, HU-018, HU-019, HU-024, HU-039, HU-040 */
     async crear(actor, cuerpo) {
-      const { flujoId, ...datos } = validar(esquemaCrear, cuerpo);
+      const { flujoId, guardarEnExpediente, ...datos } = validar(esquemaCrear, cuerpo);
       // HU-024: Recibido solo lo registra quien tenga el permiso (rol Radicador).
       if (datos.origen === 'RECIBIDO' && !actor.permisos.has(PERMISO_RECIBIDO)) {
         throw prohibido('Solo el rol Radicador puede radicar documentos de origen Recibido.');
@@ -60,20 +60,40 @@ export function crearServicioRadicados({ repo, catalogos, workflow = null, exped
 
       // El flujo se comprueba antes de radicar: si no atiende el tipo documental no se crea
       // un radicado a medias.
+      let flujoElegido = null;
       if (flujoId) {
         if (!workflow) throw reglaInvalida('Los flujos de trabajo no están disponibles.');
         const disponibles = await workflow.flujosDisponibles(datos.tipoDocumentalId, actor.token);
-        if (!disponibles.some((flujo) => flujo.id === flujoId)) {
+        flujoElegido = disponibles.find((flujo) => flujo.id === flujoId) ?? null;
+        if (!flujoElegido) {
           throw reglaInvalida('El flujo elegido no está activo o no atiende el tipo documental del documento.');
         }
       }
 
-      const radicado = await repo.insertar(
+      let radicado = await repo.insertar(
         { ...datos, areaId, estado: 'RADICADO', radicadoPor: actor.id, radicadoEn: ahora() },
         { fecha: hoy },
         evento('radicado.creado', actor, (r) => `Se radicó el documento ${r.codigo} (${r.origen}): ${r.asunto}`),
       );
-      if (!flujoId) return radicado;
+
+      // Archivar el radicado en /<área>/<flujo>/<código> del expediente. Si el expediente no
+      // responde, el radicado ya existe: se devuelve con el aviso en vez de perderlo.
+      const avisos = [];
+      if (guardarEnExpediente && !datos.carpetaId) {
+        try {
+          if (!expediente) throw reglaInvalida('El expediente no está disponible.');
+          const carpeta = await expediente.carpetaDeRadicado(actor, {
+            areaId,
+            flujo: flujoElegido?.nombre,
+            codigo: radicado.codigo,
+          });
+          radicado = (await repo.moverACarpeta(radicado.id, carpeta.id)) ?? radicado;
+        } catch (error) {
+          avisos.push(`El documento se radicó, pero no se pudo archivar en el expediente: ${error.message}`);
+        }
+      }
+
+      if (!flujoId) return avisos.length ? { ...radicado, advertencia: avisos.join(' ') } : radicado;
 
       // El radicado ya existe y su código no se puede reutilizar: si el trámite no arranca no
       // se deshace nada, se avisa. Solo puede haber un trámite en curso por radicado, así que
@@ -85,7 +105,11 @@ export function crearServicioRadicados({ repo, catalogos, workflow = null, exped
           actor.token,
         );
       } catch (error) {
-        return { ...radicado, tramite: null, advertencia: `El documento se radicó, pero el trámite no pudo iniciarse: ${error.message}` };
+        return {
+          ...radicado,
+          tramite: null,
+          advertencia: [...avisos, `El documento se radicó, pero el trámite no pudo iniciarse: ${error.message}`].join(' '),
+        };
       }
       // Al abrir el trámite, servicio-workflow ya pasó el radicado a EN_TRAMITE por la API
       // interna: se relee para devolver el estado y la versión vigentes.

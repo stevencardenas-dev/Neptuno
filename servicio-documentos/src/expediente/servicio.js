@@ -8,6 +8,13 @@ import { alcanza, esquemaAccesos, esquemaCarpeta, esquemaCarpetaEditar, esquemaD
  * El área dueña administra su árbol; un acceso concedido en una carpeta se hereda a
  * todo su subárbol. Quien tiene `expediente:administrar` ve y administra todas.
  */
+/** Un tramo de ruta: sin barras, sin espacios repetidos y dentro del límite de 120. */
+const recortar = (texto) => String(texto ?? '')
+  .replaceAll('/', ' ')
+  .replace(/\s+/g, ' ')
+  .trim()
+  .slice(0, 120) || 'Sin nombre';
+
 export function crearServicioExpediente({ repo, catalogos }) {
   const administraTodo = (actor) => actor.permisos.has('expediente:administrar');
 
@@ -226,6 +233,44 @@ export function crearServicioExpediente({ repo, catalogos }) {
     /** Usado al archivar un radicado: hay que poder cargar en la carpeta destino. */
     async exigirCarpetaParaRadicar(actor, carpetaId) {
       return exigirNivel(actor, carpetaId, 'CARGAR');
+    },
+
+    /**
+     * Radicar con «Guardar en el expediente»: el documento queda en
+     * /<área>/<flujo>/<código>. Cada tramo se busca por nombre y se crea cuando falta.
+     *
+     * No exige `expediente:administrar`: abrir la carpeta del propio radicado es parte de
+     * radicarlo, no una edición del árbol. La raíz del área se crea solo si no existe.
+     */
+    async carpetaDeRadicado(actor, { areaId, flujo, codigo }) {
+      const area = areaId ?? actor.areaId;
+      if (!area) throw reglaInvalida('El radicado necesita un área para archivarse en el expediente.');
+      let nombreArea = 'Área';
+      try {
+        const encontrada = await catalogos.area(area, actor.token);
+        if (encontrada?.nombre) nombreArea = encontrada.nombre;
+      } catch {
+        /* El catálogo no respondió: la carpeta raíz conserva la que ya exista. */
+      }
+
+      const vigentes = await repo.listarCarpetas();
+      const hijaDe = async (padre, nombre, ruta) => {
+        const existente = vigentes.find((carpeta) => (
+          padre ? carpeta.padreId === padre.id : !carpeta.padreId && carpeta.areaId === area
+        ) && carpeta.nombre === nombre);
+        if (existente) return existente;
+        const creada = await repo.crearCarpeta(
+          { areaId: area, padreId: padre?.id ?? null, nombre, tipoExpediente: null, ruta },
+          actor,
+        );
+        vigentes.push(creada);
+        return creada;
+      };
+
+      const raiz = await hijaDe(null, recortar(nombreArea), `/${recortar(nombreArea)}`);
+      const delFlujo = await hijaDe(raiz, recortar(flujo || 'Radicados'), `${raiz.ruta}/${recortar(flujo || 'Radicados')}`);
+      const delRadicado = await hijaDe(delFlujo, recortar(codigo), `${delFlujo.ruta}/${recortar(codigo)}`);
+      return delRadicado;
     },
   };
 }

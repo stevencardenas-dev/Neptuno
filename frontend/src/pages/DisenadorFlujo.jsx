@@ -19,6 +19,7 @@ import {
   editarPaso,
   editarTransicion,
   grafoFlujo,
+  listarGrupos,
   marcarPaso,
   publicarFlujo,
   quitarResponsable,
@@ -69,6 +70,8 @@ const SUJETOS = [
   { valor: 'ROL', etiqueta: 'Un rol' },
   { valor: 'AREA', etiqueta: 'Un área' },
   { valor: 'USUARIO', etiqueta: 'Un usuario' },
+  // HU-069: un grupo de trabajo atiende el paso entre todos sus miembros.
+  { valor: 'GRUPO', etiqueta: 'Un grupo' },
 ]
 
 /**
@@ -642,10 +645,15 @@ function FormularioPaso({ grafo, paso, catalogos, guardando, error, onGuardar, o
               </select>
             </label>
             <label className="field">
-              <span className="k">{sujeto === 'ROL' ? 'Rol' : sujeto === 'USUARIO' ? 'Usuario' : 'Área'}</span>
+              <span className="k">
+                {sujeto === 'ROL' ? 'Rol' : sujeto === 'USUARIO' ? 'Usuario' : sujeto === 'GRUPO' ? 'Grupo' : 'Área'}
+              </span>
               <select id="responsable-sujeto" value={sujetoId} onChange={(e) => setSujetoId(e.target.value)} required>
                 <option value="">Selecciona…</option>
-                {(sujeto === 'ROL' ? catalogos.roles : sujeto === 'USUARIO' ? catalogos.usuarios : catalogos.areas).map((opcion) => (
+                {(sujeto === 'ROL' ? catalogos.roles
+                  : sujeto === 'USUARIO' ? catalogos.usuarios
+                    : sujeto === 'GRUPO' ? catalogos.grupos
+                      : catalogos.areas).map((opcion) => (
                   <option key={opcion.id} value={opcion.id}>{opcion.nombre}</option>
                 ))}
               </select>
@@ -800,6 +808,7 @@ export default function DisenadorFlujo() {
   const roles = usePeticion(() => listarRoles(), [])
   const areas = usePeticion(() => listarAreas({ soloActivas: true }), [])
   const usuarios = usePeticion(() => listarUsuarios({ estado: 'ACTIVO', tamano: 100 }), [])
+  const grupos = usePeticion(listarGrupos, [])
 
   useEffect(() => {
     let vigente = true
@@ -828,10 +837,17 @@ export default function DisenadorFlujo() {
     const nombres = new Map()
     for (const rol of roles.datos ?? []) nombres.set(`ROL:${rol.id}`, rol.nombre)
     for (const area of areas.datos ?? []) nombres.set(`AREA:${area.id}`, area.nombre)
+    for (const grupo of grupos.datos ?? []) nombres.set(`GRUPO:${grupo.id}`, grupo.nombre)
     const personas = usuarios.datos?.contenido ?? []
     for (const persona of personas) nombres.set(`USUARIO:${persona.id}`, persona.nombre)
-    return { nombres, roles: roles.datos ?? [], areas: areas.datos ?? [], usuarios: personas }
-  }, [roles.datos, areas.datos, usuarios.datos])
+    return {
+      nombres,
+      roles: roles.datos ?? [],
+      areas: areas.datos ?? [],
+      usuarios: personas,
+      grupos: grupos.datos ?? [],
+    }
+  }, [roles.datos, areas.datos, usuarios.datos, grupos.datos])
 
   /** HU-080: el historial se vuelve a pedir tras cada cambio que pueda crear o cerrar una versión. */
   function recargarVersiones() {

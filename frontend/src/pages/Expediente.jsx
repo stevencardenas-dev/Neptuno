@@ -31,6 +31,57 @@ import { IconArchivo, IconCarpeta, IconInfo, IconMas } from '../components/Icons
 
 const NOMBRE_NIVEL = { VER: 'Consultar', CARGAR: 'Cargar', ADMINISTRAR: 'Administrar' }
 
+/** Cada sección del expediente en su pestaña: el árbol, el contenido y los accesos. */
+const SECCIONES = [
+  { valor: 'arbol', etiqueta: 'Árbol y resumen' },
+  { valor: 'contenido', etiqueta: 'Contenido' },
+  { valor: 'accesos', etiqueta: 'Accesos' },
+]
+
+/** HU-033: los accesos vigentes de la carpeta, sin tener que abrir el diálogo. */
+function TabAccesos({ carpeta, administra, roles, areas, onEditar }) {
+  const consulta = usePeticion(() => accesosDeCarpeta(carpeta.id), [carpeta.id])
+  const accesos = consulta.datos ?? []
+  const nombreDe = (acceso) => (acceso.tipoSujeto === 'ROL' ? roles : areas)
+    .find((sujeto) => sujeto.id === acceso.sujetoId)?.nombre ?? 'Sujeto no disponible'
+
+  return (
+    <Card
+      title='Accesos de la carpeta'
+      sub={carpeta.ruta}
+      actions={administra ? [
+        <button key='e' className='btn secondary sm' type='button' onClick={onEditar}>Editar accesos</button>,
+      ] : null}
+    >
+      <div className='stack'>
+        <Note icono={<IconInfo size={17} />}>
+          El área dueña siempre administra. Lo que se concede aquí se hereda a las subcarpetas.
+        </Note>
+        {consulta.error ? <div className='error-message'>{consulta.error}</div> : null}
+        {accesos.length ? (
+          <table className='data'>
+            <thead>
+              <tr><th>Sujeto</th><th style={{ width: 130 }}>Nivel</th></tr>
+            </thead>
+            <tbody>
+              {accesos.map((acceso) => (
+                <tr key={`${acceso.tipoSujeto}-${acceso.sujetoId}`}>
+                  <td>{acceso.tipoSujeto === 'ROL' ? 'Rol' : 'Área'} · <strong>{nombreDe(acceso)}</strong></td>
+                  <td><span className='badge azul'>{NOMBRE_NIVEL[acceso.nivel] ?? acceso.nivel}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <div className='empty'>
+            {consulta.cargando ? 'Consultando los accesos…' : 'Solo el área dueña y quien administra el expediente entran a esta carpeta.'}
+          </div>
+        )}
+      </div>
+    </Card>
+  )
+}
+
 function Rama({ nodo, nivel, seleccionada, onSeleccionar }) {
   return (
     <li>
@@ -306,6 +357,7 @@ export default function Expediente() {
   const [seleccionada, setSeleccionada] = useState(() => parametros.get('carpeta') ?? '')
   const [modal, setModal] = useState(null)
   const [aviso, setAviso] = useState(null)
+  const [seccion, setSeccion] = useState('arbol')
 
   const raices = arbol.datos ?? []
   const indice = useMemo(() => indexarCarpetas(raices), [raices])
@@ -348,6 +400,21 @@ export default function Expediente() {
         </div>
       ) : null}
 
+      <nav className="tabs mt-16" role="tablist" aria-label="Secciones del expediente">
+        {SECCIONES.map(({ valor, etiqueta }) => (
+          <button
+            key={valor}
+            type="button"
+            role="tab"
+            aria-selected={seccion === valor}
+            onClick={() => setSeccion(valor)}
+          >
+            {etiqueta}
+          </button>
+        ))}
+      </nav>
+
+      {seccion === 'arbol' ? (
       <div className="grid expediente-cabecera mt-16">
         <Card title="Árbol del expediente" icono={<IconCarpeta size={17} />} className="expediente-arbol" tight>
           {arbol.cargando ? <div className="empty">Cargando las carpetas…</div> : null}
@@ -414,8 +481,9 @@ export default function Expediente() {
           <Card><div className="empty">Elige una carpeta del árbol para ver su contenido.</div></Card>
         )}
       </div>
+      ) : null}
 
-      {carpeta ? (
+      {seccion === 'contenido' && carpeta ? (
         <div className="stack mt-16">
           <Card title="Radicados archivados" tight>
             {carpeta.radicados.length ? (
@@ -465,6 +533,22 @@ export default function Expediente() {
               </TablaPaginada>
             ) : <div className="empty">Todavía no hay documentos en esta carpeta.</div>}
           </Card>
+        </div>
+      ) : null}
+
+      {seccion === 'accesos' ? (
+        <div className="mt-16">
+          {carpeta ? (
+            <TabAccesos
+              carpeta={carpeta}
+              administra={administra}
+              roles={roles.datos ?? []}
+              areas={areas.datos ?? []}
+              onEditar={() => setModal({ tipo: 'accesos' })}
+            />
+          ) : (
+            <Card><div className="empty">Elige una carpeta del árbol para ver sus accesos.</div></Card>
+          )}
         </div>
       ) : null}
 

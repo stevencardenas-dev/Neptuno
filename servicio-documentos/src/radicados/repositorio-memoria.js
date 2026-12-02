@@ -37,6 +37,13 @@ export function crearRepositorioMemoria() {
       return r ? copia(r) : null;
     },
 
+    async moverACarpeta(id, carpetaId) {
+      const r = radicados.get(id);
+      if (!r) return null;
+      r.carpetaId = carpetaId;
+      return copia(r);
+    },
+
     async buscar(f) {
       const texto = f.q?.toLowerCase();
       const desde = f.desde ? new Date(`${f.desde}T00:00:00-05:00`) : null;

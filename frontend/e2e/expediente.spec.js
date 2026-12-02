@@ -35,16 +35,18 @@ test('el Radicador ve el archivo y navega los documentos sin descuadrar Expedien
   const nodo = page.getByRole('button', { name: /^Visitas técnicas/ })
   await nodo.click()
   await expect(nodo).toHaveAttribute('aria-pressed', 'true')
+  // El árbol y su resumen van en la primera pestaña; el contenido, en la segunda.
+  const arbol = await page.locator('.expediente-arbol').boundingBox()
+  const seleccion = await page.locator('.expediente-carpeta').boundingBox()
+  expect(arbol.width).toBeLessThan(seleccion.width)
+  expect(arbol.height).toBeCloseTo(seleccion.height, 0)
+
+  await page.getByRole('tab', { name: 'Contenido' }).click()
   const archivados = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Radicados archivados', exact: true }) })
   await expect(archivados.getByRole('cell', { name: '2026120110002' })).toBeVisible()
 
-  const arbol = await page.locator('.expediente-arbol').boundingBox()
-  const seleccion = await page.locator('.expediente-carpeta').boundingBox()
   const tabla = await archivados.boundingBox()
-  expect(arbol.width).toBeLessThan(seleccion.width)
-  expect(arbol.height).toBeCloseTo(seleccion.height, 0)
   expect(tabla.width).toBeGreaterThan(seleccion.width)
-  expect(tabla.y).toBeGreaterThanOrEqual(seleccion.y + seleccion.height)
 
   await page.getByRole('navigation', { name: 'Paginación de documentos de la carpeta' })
     .getByRole('button', { name: 'Siguiente' }).click()
