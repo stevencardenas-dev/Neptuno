@@ -66,17 +66,16 @@ export function crearRutasPlantillas(servicio) {
     res.json(await servicio.reemplazarOrigenes(req.actor, req.params.id, req.body));
   });
 
-  r.post('/plantillas/:id/vista-previa', requierePermiso('plantillas:usar', 'plantillas:administrar'), async (req, res) => {
-    res.json(await servicio.previsualizarCatalogo(req.params.id, req.body ?? {}));
+  r.put('/plantillas/:id/tipos-documentales', requierePermiso('plantillas:administrar'), async (req, res) => {
+    res.json(await servicio.reemplazarTipos(req.actor, req.params.id, req.body));
   });
 
-  /** Vista previa descargable en PDF, disponible desde el catálogo de plantillas. */
   r.post('/plantillas/:id/vista-previa/pdf', requierePermiso('plantillas:usar', 'plantillas:administrar'), async (req, res) => {
-    const pdf = await servicio.vistaPreviaPdf(req.params.id);
-    const nombre = String((await servicio.obtener(req.params.id)).nombre).replace(/[\\/:*?"<>|]/g, '-');
-    res.type('application/pdf')
-      .attachment(`${nombre}.pdf`)
-      .send(Buffer.from(pdf));
+    res.type('application/pdf').send(await servicio.previsualizarCatalogo(req.params.id, req.body ?? {}, true));
+  });
+
+  r.post('/plantillas/:id/vista-previa', requierePermiso('plantillas:usar', 'plantillas:administrar'), async (req, res) => {
+    res.json(await servicio.previsualizarCatalogo(req.params.id, req.body ?? {}));
   });
 
   /** HU-037: vista previa: renderiza sin anexar ni crear registros. */

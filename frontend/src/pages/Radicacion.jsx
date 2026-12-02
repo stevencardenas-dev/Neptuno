@@ -4,7 +4,7 @@ import Filtros from '../components/Filtros.jsx'
 import { useAbrirNuevo } from '../util/atajos.js'
 import { Card, KV, Modal, Note, PageHead } from '../components/ui.jsx'
 import { usePeticion } from '../api/usePeticion.js'
-import { arbolExpediente, cargarArchivosDeRadicado, crearRadicado, editarRadicado, listarRadicados, obtenerRadicado } from '../api/documentos.js'
+import { listarSubtipos, arbolExpediente, cargarArchivosDeRadicado, crearRadicado, editarRadicado, listarRadicados, obtenerRadicado } from '../api/documentos.js'
 import { AnexosRadicado, TIPOS_DE_ANEXO } from '../components/AnexosRadicado.jsx'
 import { CopiasYPlantillas } from '../components/CopiasYPlantillas.jsx'
 import { listarAreas, listarEntidades, listarTiposDocumentales } from '../api/catalogos.js'
@@ -87,6 +87,7 @@ function TramiteRadicado({ radicadoId, estado, onEnviar }) {
 
 /** HU-020: detalle del radicado, consultado al abrirlo para no fiarse de la fila. */
 function DetalleRadicado({ id, tipos, areas, entidades, carpetas, errorAnexos, onCerrar, onEditar, onEnviarFlujo }) {
+  const [revisionAnexos, setRevisionAnexos] = useState(0)
   const consulta = usePeticion(() => obtenerRadicado(id), [id])
   const r = consulta.datos
   const carpeta = carpetas.get(r?.carpetaId)
@@ -145,6 +146,7 @@ function DetalleRadicado({ id, tipos, areas, entidades, carpetas, errorAnexos, o
             { k: 'Entidad', v: nombreDe(entidades, r.entidadId, 'razonSocial') },
             { k: 'Remitente', v: r.remitente },
             { k: 'Destinatario', v: r.destinatario },
+            ...Object.entries(r.metadatos ?? {}).map(([k, v]) => ({ k, v })),
             { k: 'Fecha del documento', v: formatearDia(r.fechaDocumento) },
             {
               k: 'Expediente',
@@ -165,12 +167,14 @@ function DetalleRadicado({ id, tipos, areas, entidades, carpetas, errorAnexos, o
             radicadoId={r.id}
             puedeCargar={puede('anexos:cargar')}
             puedeEliminar={puede('anexos:eliminar')}
+            revision={revisionAnexos}
           />
 
           <CopiasYPlantillas
             radicado={r}
             puedeCopiar={puede('radicados:consultar') || puede('expediente:ver')}
             puedeUsarPlantillas={puede('plantillas:usar') || puede('plantillas:administrar')}
+            onGenerado={() => setRevisionAnexos((actual) => actual + 1)}
           />
 
           <TramiteRadicado radicadoId={r.id} estado={r.estado} onEnviar={() => onEnviarFlujo(r)} />
@@ -183,6 +187,7 @@ function DetalleRadicado({ id, tipos, areas, entidades, carpetas, errorAnexos, o
 /** HU-017…HU-021, HU-024, HU-039, HU-040: metadatos del radicado. */
 function FormularioRadicado({ radicado, tipos, areas, entidades, expediente, carpetas, puedeArchivar, guardando, error, onCerrar, onGuardar }) {
   const esEdicion = Boolean(radicado)
+  const [guardarEnExpediente, setGuardarEnExpediente] = useState(true)
   const { puede } = useSesion()
   const puedeRecibido = puede('radicados:radicar-recibido')
   const puedeClase = puede('radicados:clase')
@@ -193,6 +198,17 @@ function FormularioRadicado({ radicado, tipos, areas, entidades, expediente, car
   // Flujo de trabajo con el que arranca el trámite: solo al radicar, y entre los que
   // atienden el tipo documental elegido. Es opcional.
   const [flujoId, setFlujoId] = useState('')
+  const [subtipoDocumentalId, setSubtipoDocumentalId] = useState(radicado?.subtipoDocumentalId ?? '')
+  const [metadatos, setMetadatos] = useState(radicado?.metadatos ?? {})
+  const subtipos = usePeticion(() => tipoDocumentalId ? listarSubtipos(tipoDocumentalId) : Promise.resolve([]), [tipoDocumentalId])
+  const camposSubtipo = subtipos.datos?.find((subtipo) => subtipo.id === subtipoDocumentalId)?.campos ?? []
+
+  function cambiarTipo(valor) {
+    setTipoDocumentalId(valor)
+    setSubtipoDocumentalId('')
+    setMetadatos({})
+    setFlujoId('')
+  }
   const flujos = usePeticion(
     () => (esEdicion || !tipoDocumentalId ? Promise.resolve([]) : flujosDisponibles(tipoDocumentalId)),
     [esEdicion, tipoDocumentalId],
@@ -201,7 +217,6 @@ function FormularioRadicado({ radicado, tipos, areas, entidades, expediente, car
   const [entidadId, setEntidadId] = useState(radicado?.entidadId ?? '')
   const [carpetaId, setCarpetaId] = useState(radicado?.carpetaId ?? '')
   // Al radicar, el documento se archiva en /área/flujo/código salvo que se desmarque.
-  const [guardarEnExpediente, setGuardarEnExpediente] = useState(!esEdicion)
   const [asunto, setAsunto] = useState(radicado?.asunto ?? '')
   const [remitente, setRemitente] = useState(radicado?.remitente ?? '')
   const [destinatario, setDestinatario] = useState(radicado?.destinatario ?? '')
@@ -214,19 +229,27 @@ function FormularioRadicado({ radicado, tipos, areas, entidades, expediente, car
   const origenes = ORIGENES_RADICABLES.filter((o) => o.valor !== 'RECIBIDO' || puedeRecibido)
   const destinos = [...carpetas.values()].filter(({ nivel }) => nivel === 'CARGAR' || nivel === 'ADMINISTRAR')
   const carpetaActual = radicado?.carpetaId
+  const flujoElegido = (flujos.datos ?? []).find((flujo) => flujo.id === flujoId)
+  const destinoFlujo = carpetas.get(flujoElegido?.carpetaDestinoId)
+  const archivoAutomatico = Boolean(flujoId || radicado?.archivoPorFlujo)
 
   function cambiarOrigen(valor) {
     setOrigen(valor)
     // Si el tipo elegido no admite el origen nuevo, se limpia para no enviar una
     // combinación que el servicio va a rechazar.
     const actual = (tipos ?? []).find((tipo) => tipo.id === tipoDocumentalId)
-    if (actual && !(actual.origenes ?? []).includes(valor)) setTipoDocumentalId('')
+    if (actual && !(actual.origenes ?? []).includes(valor)) {
+      cambiarTipo('')
+      setFlujoId('')
+    }
   }
 
   function enviar(e) {
     e.preventDefault()
     const datos = {
       tipoDocumentalId,
+      subtipoDocumentalId: subtipoDocumentalId || null,
+      metadatos,
       areaId: areaId || undefined,
       entidadId: entidadId || null,
       asunto: asunto.trim(),
@@ -235,15 +258,14 @@ function FormularioRadicado({ radicado, tipos, areas, entidades, expediente, car
       fechaDocumento,
       comentarios: comentarios.trim() || null,
     }
-    if (puedeArchivar && carpetaId !== (carpetaActual ?? '')) datos.carpetaId = carpetaId || null
-    // La ruta automática solo aplica si no se eligió una carpeta a mano.
-    if (!esEdicion && guardarEnExpediente && !carpetaId) datos.guardarEnExpediente = true
+    if (puedeArchivar && !archivoAutomatico && carpetaId !== (carpetaActual ?? '')) datos.carpetaId = carpetaId || null
     if (esEdicion) {
       // HU-021: el código y el origen no se editan; la clase solo con su permiso. La
       // versión viaja para que dos ediciones a la vez no se pisen.
       if (puedeClase) datos.clase = clase
       datos.version = radicado.version
     } else {
+      datos.guardarEnExpediente = guardarEnExpediente
       datos.origen = origen
       datos.clase = clase
       if (flujoId) datos.flujoId = flujoId
@@ -316,7 +338,7 @@ function FormularioRadicado({ radicado, tipos, areas, entidades, expediente, car
         <div className="field-row">
           <div className="field">
             <label htmlFor="radicado-tipo">Tipo documental <span className="req">*</span></label>
-            <select id="radicado-tipo" value={tipoDocumentalId} onChange={(e) => { setTipoDocumentalId(e.target.value); setFlujoId('') }}>
+            <select id="radicado-tipo" value={tipoDocumentalId} onChange={(e) => { cambiarTipo(e.target.value) }}>
               <option value="">Selecciona el tipo…</option>
               {tiposDisponibles.map((tipo) => (
                 <option key={tipo.id} value={tipo.id}>{tipo.nombre}</option>
@@ -337,6 +359,30 @@ function FormularioRadicado({ radicado, tipos, areas, entidades, expediente, car
           </div>
         </div>
 
+        {tipoDocumentalId ? (
+          <div className="stack">
+            <div className="field">
+              <label htmlFor="radicado-subtipo">Subtipo documental</label>
+              <select id="radicado-subtipo" value={subtipoDocumentalId} required={!esEdicion || Boolean(radicado?.subtipoDocumentalId)}
+                disabled={subtipos.cargando || Boolean(subtipos.error)} onChange={(e) => { setSubtipoDocumentalId(e.target.value); setMetadatos({}) }}>
+                <option value="">Selecciona el subtipo…</option>
+                {(subtipos.datos ?? []).map((subtipo) => <option value={subtipo.id} key={subtipo.id}>{subtipo.nombre}</option>)}
+              </select>
+              {subtipos.error ? <span role="alert" className="error-message">{subtipos.error}</span> : null}
+            </div>
+            <div className="grid two">
+              {camposSubtipo.map((campo) => (
+                <label className="field" key={campo.clave}>{campo.etiqueta}
+                  <input type={campo.tipo === 'numero' ? 'number' : campo.tipo === 'fecha' ? 'date' : 'text'}
+                    min={campo.tipo === 'numero' ? '0.01' : undefined} step={campo.tipo === 'numero' ? 'any' : undefined}
+                    maxLength={2000} required={campo.obligatorio} value={metadatos[campo.clave] ?? ''}
+                    onChange={(e) => setMetadatos((actuales) => ({ ...actuales, [campo.clave]: e.target.value }))} />
+                </label>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
         {!esEdicion && tipoDocumentalId ? (
           <div className="field">
             <label htmlFor="radicado-flujo">Flujo de trabajo</label>
@@ -348,7 +394,9 @@ function FormularioRadicado({ radicado, tipos, areas, entidades, expediente, car
             >
               <option value="">Elegir más tarde</option>
               {(flujos.datos ?? []).map((flujo) => (
-                <option key={flujo.id} value={flujo.id}>{flujo.nombre}</option>
+                <option key={flujo.id} value={flujo.id} >
+                  {flujo.nombre}
+                </option>
               ))}
             </select>
             <span className="hint">
@@ -444,23 +492,17 @@ function FormularioRadicado({ radicado, tipos, areas, entidades, expediente, car
 
         {!esEdicion ? (
           <div className="field">
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={guardarEnExpediente}
-                onChange={(e) => setGuardarEnExpediente(e.target.checked)}
-              />
-              <span>Guardar en el expediente</span>
-            </label>
-            <span className="hint">
-              {guardarEnExpediente
-                ? 'Queda en /Área/Flujo/Código; las carpetas que falten se crean al guardar.'
-                : 'El documento se radica sin archivar en una carpeta.'}
-            </span>
+            <label className="check"><input type="checkbox" checked={guardarEnExpediente} onChange={(e) => setGuardarEnExpediente(e.target.checked)} />Guardar en el expediente</label>
+            {guardarEnExpediente && <small>{areas.find((a) => a.id === areaId)?.nombre ?? 'Mi área'} / {flujoElegido?.nombre ?? 'Sin flujo'} / Código del radicado</small>}
           </div>
-        ) : null}
-
-        {puedeArchivar && !guardarEnExpediente ? (
+        ) : archivoAutomatico ? (
+          <div className="field">
+            <span className="k">Carpeta del expediente</span>
+            <p className="muted small">
+              {destinoFlujo?.ruta ?? carpetas.get(carpetaActual)?.ruta ?? 'Destino configurado en el flujo'}
+            </p>
+          </div>
+        ) : puedeArchivar ? (
           <div className="field">
             <label htmlFor="radicado-carpeta">Carpeta del expediente</label>
             <select id="radicado-carpeta" value={carpetaId}
@@ -497,16 +539,29 @@ function FormularioRadicado({ radicado, tipos, areas, entidades, expediente, car
  * HU-062: elegir el flujo al que se envía un radicado ya registrado. Solo se ofrecen los
  * flujos activos que atienden el tipo documental del radicado.
  */
-function ModalEnviarFlujo({ radicado, onCerrar, onEnviar }) {
+function ModalEnviarFlujo({ radicado, carpetas, onCerrar, onEnviar }) {
   const [flujoId, setFlujoId] = useState('')
+  const [subtipoDocumentalId, setSubtipoDocumentalId] = useState(radicado?.subtipoDocumentalId ?? '')
+  const [metadatos, setMetadatos] = useState(radicado?.metadatos ?? {})
+  const subtipos = usePeticion(() => tipoDocumentalId ? listarSubtipos(tipoDocumentalId) : Promise.resolve([]), [tipoDocumentalId])
+  const camposSubtipo = subtipos.datos?.find((subtipo) => subtipo.id === subtipoDocumentalId)?.campos ?? []
+
+  function cambiarTipo(valor) {
+    setTipoDocumentalId(valor)
+    setSubtipoDocumentalId('')
+    setMetadatos({})
+    setFlujoId('')
+  }
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState(null)
   const flujos = usePeticion(() => flujosDisponibles(radicado.tipoDocumentalId), [radicado.tipoDocumentalId])
   const disponibles = flujos.datos ?? []
+  const flujoElegido = disponibles.find((flujo) => flujo.id === flujoId)
+  const destino = carpetas.get(flujoElegido?.carpetaDestinoId)
 
   async function enviar(evento) {
     evento.preventDefault()
-    if (!flujoId) return
+    if (!flujoElegido) return
     setEnviando(true)
     setError(null)
     try {
@@ -528,7 +583,7 @@ function ModalEnviarFlujo({ radicado, onCerrar, onEnviar }) {
       ancho="560px"
       footer={[
         <button key="c" className="btn secondary" type="button" onClick={onCerrar}>Cancelar</button>,
-        <button key="e" className="btn" type="submit" form="form-flujo-destino" disabled={!flujoId || enviando}>
+        <button key="e" className="btn" type="submit" form="form-flujo-destino" disabled={!flujoElegido || enviando}>
           {enviando ? 'Enviando…' : 'Enviar al flujo'}
         </button>,
       ]}
@@ -539,7 +594,9 @@ function ModalEnviarFlujo({ radicado, onCerrar, onEnviar }) {
           <select id="flujo-destino" value={flujoId} onChange={(e) => setFlujoId(e.target.value)}>
             <option value="">Selecciona el flujo…</option>
             {disponibles.map((flujo) => (
-              <option key={flujo.id} value={flujo.id}>{flujo.nombre}</option>
+              <option key={flujo.id} value={flujo.id} >
+                {flujo.nombre}
+              </option>
             ))}
           </select>
           {flujos.cargando ? (
@@ -549,7 +606,9 @@ function ModalEnviarFlujo({ radicado, onCerrar, onEnviar }) {
           ) : !disponibles.length ? (
             <span className="hint">Ningún flujo activo atiende el tipo documental de este radicado. Vincúlalo desde «Flujos».</span>
           ) : (
-            <span className="hint">El radicado pasa al paso inicial del flujo y aparece en la bandeja de su responsable.</span>
+            <span className="hint">
+              {destino ? `Carpeta del expediente: ${destino.ruta}` : 'El radicado se archivará en la carpeta configurada en el flujo.'}
+            </span>
           )}
         </div>
 
@@ -597,7 +656,7 @@ export default function Radicacion() {
   const administraExpediente = puede('expediente:administrar')
   const verExpediente = puede('expediente:ver') || administraExpediente
   const puedeArchivar = verExpediente && (puede('expediente:cargar') || administraExpediente)
-  const consultarCarpetas = verExpediente && Boolean(detalle || (modal && puedeArchivar))
+  const consultarCarpetas = verExpediente && Boolean(detalle || enviandoAFlujo || (modal && (puedeArchivar || modal.modo === 'crear' || modal.radicado?.archivoPorFlujo)))
   const expediente = usePeticion(() => consultarCarpetas ? arbolExpediente() : Promise.resolve(null), [consultarCarpetas])
   const carpetas = useMemo(() => indexarCarpetas(expediente.datos ?? []), [expediente.datos])
 
@@ -632,6 +691,7 @@ export default function Radicacion() {
             setErrorAnexos(`El radicado se guardó. Vuelve a adjuntar los archivos desde este detalle. ${fallo.message}`)
           }
         }
+        if (radicado.carpetaId) expediente.recargar()
         setDetalle(radicado.id)
       }
       setModal(null)
@@ -646,6 +706,7 @@ export default function Radicacion() {
   /** HU-062: enviar un radicado existente al paso inicial del flujo elegido. */
   async function enviarAFlujo(radicadoId, flujoId) {
     await iniciarTramite({ radicadoId, flujoId })
+    expediente.recargar()
     radicados.recargar()
     setDetalle(radicadoId)
   }
@@ -843,6 +904,7 @@ export default function Radicacion() {
       {enviandoAFlujo ? (
         <ModalEnviarFlujo
           radicado={enviandoAFlujo}
+          carpetas={carpetas}
           onCerrar={() => setEnviandoAFlujo(null)}
           onEnviar={(flujoId) => enviarAFlujo(enviandoAFlujo.id, flujoId)}
         />

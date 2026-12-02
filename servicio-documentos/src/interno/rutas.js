@@ -26,6 +26,8 @@ export function crearRutasInternas(servicio, repoAnexos = null) {
       origen: radicado.origen,
       areaId: radicado.areaId,
       radicadoPor: radicado.radicadoPor,
+      version: radicado.version,
+      guardarEnExpediente: radicado.guardarEnExpediente,
     });
   });
 
@@ -47,7 +49,12 @@ export function crearRutasInternas(servicio, repoAnexos = null) {
     if (!ESTADOS.includes(estado)) {
       throw reglaInvalida(`El estado debe ser uno de: ${ESTADOS.join(', ')}.`);
     }
-    res.json(await servicio.cambiarEstadoSistema(req.params.id, estado));
+    const { carpetaId, version, nombreFlujo } = req.body;
+    if ((carpetaId != null || nombreFlujo !== undefined) && (
+      estado !== 'EN_TRAMITE' || (carpetaId != null && !UUID.test(carpetaId)) || (nombreFlujo !== undefined && (typeof nombreFlujo !== 'string' || !nombreFlujo.trim() || nombreFlujo.length > 120))
+      || !Number.isInteger(version) || version < 0
+    )) throw reglaInvalida('Para archivar, indica la carpeta de destino y la versión vigente del radicado.');
+    res.json(await servicio.cambiarEstadoSistema(req.params.id, estado, { carpetaId, version, nombreFlujo }));
   });
 
   return r;

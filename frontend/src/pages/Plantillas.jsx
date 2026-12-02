@@ -1,17 +1,21 @@
 import { ListaPaginada, TablaPaginada } from '../components/Paginacion.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { Card, Modal, Note, PageHead } from '../components/ui.jsx'
+import { listarTiposDocumentales } from '../api/catalogos.js'
 import { usePeticion } from '../api/usePeticion.js'
 import { descargarVistaPreviaPlantilla } from '../api/plantillas.js'
 import {
   editarPlantilla,
+  descargarPreviaPlantilla,
   listarPlantillas,
   obtenerPlantilla,
   previsualizarPlantilla,
   reemplazarOrigenesDePlantilla,
   reemplazarVariablesDePlantilla,
+  reemplazarTiposDePlantilla,
   subirPlantilla,
 } from '../api/documentos.js'
+import { guardarArchivo } from '../util/archivos.js'
 import { formatearFecha } from '../util/formato.js'
 import { IconArchivo, IconDescargar, IconInfo, IconOjo, IconAdjuntar } from '../components/Icons.jsx'
 import { useSesion } from '../sesion/SesionProvider.jsx'
@@ -37,6 +41,17 @@ function VistaPrevia({ id, onCerrar }) {
   const [valores, setValores] = useState(SIN_VALORES)
   const [muestra, setMuestra] = useState(SIN_VALORES)
   const [pagina, setPagina] = useState(0)
+  const [errorPdf, setErrorPdf] = useState('')
+  const [descargando, setDescargando] = useState(false)
+  async function descargar() {
+    setDescargando(true)
+    setErrorPdf('')
+    try {
+      const { blob } = await descargarPreviaPlantilla(id, valores)
+      guardarArchivo(blob, `${detalle.datos.nombre} - vista previa.pdf`)
+    } catch (error) { setErrorPdf(error.message) }
+    finally { setDescargando(false) }
+  }
   const encabezado = useRef(null)
   const previa = usePeticion(() => previsualizarPlantilla(id, muestra), [id, muestra])
   const paginas = previa.datos?.paginas ?? []
@@ -57,9 +72,11 @@ function VistaPrevia({ id, onCerrar }) {
       <section aria-label="Vista previa de plantilla">
         <header className="row between wrap">
           <h2 ref={encabezado} tabIndex={-1}>Vista previa {detalle.datos?.nombre ? `· ${detalle.datos.nombre}` : ''}</h2>
-          <button className="btn secondary sm" type="button" onClick={onCerrar}>Ocultar vista previa</button>
+          <div className="row"><button className="btn sm" disabled={!detalle.datos || descargando} onClick={descargar}>Descargar PDF</button>
+            <button className="btn secondary sm" onClick={onCerrar}>Cerrar</button></div>
         </header>
         {detalle.error ? <p className="error-message" role="alert">{detalle.error}</p> : null}
+        {errorPdf && <p role="alert" className="error-message">{errorPdf}</p>}
         <div className="plantilla-vista">
           <aside>
             <h3>Variables</h3>
@@ -170,13 +187,14 @@ function ModalVariables({ plantillaId, onCerrar, onGuardado }) {
                     <tr key={variable.etiqueta}>
                       <td><span className="code">{`{{${variable.etiqueta}}}`}</span></td>
                       <td>
-                        <input
-                          type="text"
+                        <select
                           aria-label={`Campo de ${variable.etiqueta}`}
-                          value={variable.campoOrigen}
-                          maxLength={80}
-                          onChange={(e) => editar(variable.etiqueta, 'campoOrigen', e.target.value)}
-                        />
+                          value={detalle.datos.camposRadicado.includes(variable.campoOrigen) ? variable.campoOrigen : ''}
+                          onChange={(e) => editar(variable.etiqueta, 'campoOrigen', e.target.value || 'manual')}
+                        >
+                          <option value="">Digitación manual</option>
+                          {detalle.datos.camposRadicado.map((campo) => <option key={campo} value={campo}>{campo}</option>)}
+                        </select>
                       </td>
                       <td>
                         <input
@@ -253,6 +271,50 @@ function ModalOrigenes({ plantilla, onCerrar, onGuardado }) {
           ))}
         </div>
         {error ? <div className="error-message">{error.message}</div> : null}
+      </div>
+    </Modal>
+  )
+}
+
+function ModalTipos({ plantilla, onCerrar, onGuardado }) {
+  const tipos = usePeticion(() => listarTiposDocumentales(), [])
+  const [seleccion, setSeleccion] = useState(plantilla.tipoDocumentalIds)
+  const [error, setError] = useState(null)
+  const [guardando, setGuardando] = useState(false)
+  const lista = (tipos.datos ?? []).filter((tipo) => tipo.estado === 'ACTIVO' || seleccion.includes(tipo.id))
+
+  async function guardar() {
+    setGuardando(true)
+    setError(null)
+    try {
+      await reemplazarTiposDePlantilla(plantilla.id, seleccion)
+      onGuardado()
+    } catch (fallo) {
+      setError(fallo)
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  return (
+    <Modal open title="Tipos documentales de la plantilla" sub={plantilla.nombre} onClose={onCerrar} footer={[
+      <button key="c" className="btn secondary" type="button" onClick={onCerrar}>Cancelar</button>,
+      <button key="g" className="btn" type="button" disabled={guardando || !tipos.datos || Boolean(tipos.error)} onClick={guardar}>
+        {guardando ? 'Guardando…' : 'Guardar tipos'}
+      </button>,
+    ]}>
+      <p className="hint">Vincula los tipos con los que se podrá generar un documento. Una plantilla sin tipos asignados queda fuera del selector.</p>
+      {tipos.cargando ? <p className="hint">Consultando tipos documentales…</p> : null}
+      {tipos.error || error ? <p className="error-message">{tipos.error || error.message}</p> : null}
+      <div className="opciones" role="group" aria-label="Tipos documentales de la plantilla">
+        {lista.map((tipo) => (
+          <label className="check" key={tipo.id}>
+            <input type="checkbox" checked={seleccion.includes(tipo.id)} onChange={(e) => {
+              setSeleccion(e.target.checked ? [...seleccion, tipo.id] : seleccion.filter((id) => id !== tipo.id))
+            }} />
+            {tipo.nombre}{tipo.estado === 'ACTIVO' ? '' : ' · inactivo'}
+          </label>
+        ))}
       </div>
     </Modal>
   )
@@ -391,6 +453,7 @@ export default function Plantillas() {
                   <th>Plantilla</th>
                   <th>Variables</th>
                   <th>Orígenes</th>
+                  <th>Tipos</th>
                   <th>Estado</th>
                   <th style={{ textAlign: 'right' }}>Acciones</th>
                 </tr>
@@ -406,6 +469,7 @@ export default function Plantillas() {
                     </td>
                     <td className="muted">{plantilla.variables ?? 0}</td>
                     <td className="muted">{(plantilla.origenes ?? []).join(' · ') || '—'}</td>
+                    <td className="muted">{plantilla.tipoDocumentalIds.length || 'Sin configurar'}</td>
                     <td>
                       <span className={`badge ${plantilla.estado === 'ACTIVA' ? 'verde' : 'gris'}`}>
                         {plantilla.estado === 'ACTIVA' ? 'Activa' : 'Inactiva'}
@@ -428,6 +492,9 @@ export default function Plantillas() {
                         </button>
                         <button className="btn ghost sm" type="button" onClick={() => setModal({ tipo: 'origenes', plantilla })}>
                           Orígenes
+                        </button>
+                        <button className="btn ghost sm" type="button" onClick={() => setModal({ tipo: 'tipos', plantilla })}>
+                          Tipos
                         </button>
                         <button className="btn ghost sm" type="button" onClick={() => setModal({ tipo: 'editar', plantilla })}>
                           Editar
@@ -473,6 +540,14 @@ export default function Plantillas() {
 
       {modal?.tipo === 'origenes' ? (
         <ModalOrigenes
+          plantilla={modal.plantilla}
+          onCerrar={() => setModal(null)}
+          onGuardado={() => { setModal(null); lista.recargar() }}
+        />
+      ) : null}
+
+      {modal?.tipo === 'tipos' ? (
+        <ModalTipos
           plantilla={modal.plantilla}
           onCerrar={() => setModal(null)}
           onGuardado={() => { setModal(null); lista.recargar() }}

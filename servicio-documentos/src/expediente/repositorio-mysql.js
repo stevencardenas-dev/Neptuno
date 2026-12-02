@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { conflicto, noEncontrado } from '../errores.js';
+import { conflicto, noEncontrado, reglaInvalida } from '../errores.js';
 
 const aBuffer = (uuid) => (uuid == null ? null : Buffer.from(uuid.replaceAll('-', ''), 'hex'));
 const aUuid = (buf) => {
@@ -197,6 +197,10 @@ export function crearRepositorioExpediente(pool) {
 
     async desactivarCarpeta(carpeta, actor) {
       await enTransaccion(async (cx) => {
+        const id = aBuffer(carpeta.id);
+        await cx.execute('select id from carpeta where id = ? for update', [id]);
+        const [[radicado]] = await cx.execute('select id from radicado where carpeta_id = ? limit 1', [id]);
+        if (radicado) throw reglaInvalida('La carpeta todavía tiene radicados.');
         await cx.execute(
           "update carpeta set estado = 'INACTIVO', actualizado_en = ? where id = ?",
           [new Date(), aBuffer(carpeta.id)],

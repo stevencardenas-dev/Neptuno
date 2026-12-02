@@ -14,6 +14,8 @@ const uuid = (campo) => z.string({ required_error: `${campo} es obligatorio` }).
 // HU-019 (obligatorios) y HU-039 (extendidos). El origen NO_RADICABLE no se radica aquí.
 const campos = {
   tipoDocumentalId: uuid('El tipo documental'),
+  subtipoDocumentalId: uuid('El subtipo documental').nullable().optional(),
+  metadatos: z.record(z.string().max(2000)).refine((v) => Object.keys(v).length <= 40, 'Demasiados metadatos.').optional(),
   areaId: uuid('El área').optional(),
   asunto: texto('El asunto', 300),
   remitente: texto('El remitente', 160),
@@ -33,9 +35,8 @@ export const esquemaCrear = z
     clase: z.enum(['ORIGINAL', 'COPIA'], { errorMap: () => ({ message: 'La clase debe ser ORIGINAL o COPIA' }) }).default('ORIGINAL'),
     folios: campos.folios.default(1),
     // Flujo de trabajo con el que arranca el trámite del radicado; es opcional.
-    flujoId: uuid('El flujo').nullable().optional(),
-    // Al radicar, archivar el documento en /área/flujo/radicado del expediente.
     guardarEnExpediente: z.boolean().optional(),
+    flujoId: uuid('El flujo').nullable().optional(),
   })
   .strict();
 

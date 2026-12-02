@@ -1951,3 +1951,16 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--anillo);
 .plantilla-vista h3 { margin: 0 0 12px; }
 .plantilla-hoja { margin: 0; min-height: 280px; padding: clamp(16px, 4vw, 36px); border: 1px solid var(--borde); border-radius: 12px; color: var(--texto); background: var(--papel-2); font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 740px) { .plantilla-vista { grid-template-columns: minmax(0, 1fr); } }
+
+.expediente-vistas {
+  display: inline-flex;
+  gap: .25rem;
+  max-width: 100%;
+  margin: 1rem 0 .25rem;
+  padding: .25rem;
+  border-radius: .75rem;
+  background: #e6edf0;
+}
+.expediente-vistas .btn { border: 0; box-shadow: none; }
+.expediente-vistas [aria-pressed="false"] { background: transparent; color: #345263; }
+.expediente-vistas [aria-pressed="true"] { background: #184c58; color: white; }

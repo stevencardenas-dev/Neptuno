@@ -52,9 +52,19 @@ export function crearRepositorioPlantillas(pool) {
                 (select group_concat(o.origen order by o.origen) from plantilla_origen o where o.plantilla_id = p.id) as origenes
            from plantilla p order by p.nombre asc`,
       );
+      const [vinculos] = await pool.query(
+        'select bin_to_uuid(plantilla_id) as plantillaId, bin_to_uuid(tipo_documental_id) as tipoId from plantilla_tipo_documental',
+      );
+      const tiposPorPlantilla = new Map();
+      for (const { plantillaId, tipoId } of vinculos) {
+        const tipos = tiposPorPlantilla.get(plantillaId) ?? [];
+        tipos.push(tipoId);
+        tiposPorPlantilla.set(plantillaId, tipos);
+      }
       return filas.map((fila) => ({
         ...aPlantilla(fila),
         variables: Number(fila.variables),
+        tipoDocumentalIds: tiposPorPlantilla.get(aUuid(fila.id)) ?? [],
         origenes: fila.origenes ? fila.origenes.split(',') : [],
       }));
     },
@@ -71,8 +81,13 @@ export function crearRepositorioPlantillas(pool) {
         'select origen from plantilla_origen where plantilla_id = ? order by origen asc',
         [aBuffer(id)],
       );
+      const [tipos] = await pool.execute(
+        'select bin_to_uuid(tipo_documental_id) as id from plantilla_tipo_documental where plantilla_id = ?',
+        [aBuffer(id)],
+      );
       return {
         ...aPlantilla(filas[0]),
+        tipoDocumentalIds: tipos.map((tipo) => tipo.id),
         objetoClave: filas[0].objeto_clave,
         variables: variables.map((v) => ({ ...v, obligatoria: Boolean(v.obligatoria) })),
         origenes: origenes.map((o) => o.origen),
@@ -182,43 +197,64 @@ export function crearRepositorioPlantillas(pool) {
       });
     },
 
+    async reemplazarTipos(id, tipoDocumentalIds, actor) {
+      return enTransaccion(async (cx) => {
+        await cx.execute('select id from plantilla where id = ? for update', [aBuffer(id)]);
+        await cx.execute('delete from plantilla_tipo_documental where plantilla_id = ?', [aBuffer(id)]);
+        for (const tipoId of tipoDocumentalIds) {
+          await cx.execute(
+            'insert into plantilla_tipo_documental (plantilla_id, tipo_documental_id) values (?, ?)',
+            [aBuffer(id), aBuffer(tipoId)],
+          );
+        }
+        await registrarEvento(cx, {
+          tipo: 'plantilla.tipos-actualizados',
+          entidad: 'plantilla',
+          entidadId: id,
+          actor,
+          detalle: `Se actualizaron los tipos documentales de la plantilla (${tipoDocumentalIds.length}).`,
+        });
+        return { tipoDocumentalIds };
+      });
+    },
+
     async radicado(id) {
       const [filas] = await pool.execute(
         `select bin_to_uuid(id) as id, codigo, origen, clase, asunto, remitente, destinatario,
-                fecha_documento as fechaDocumento, folios, comentarios, estado,
+                fecha_documento as fechaDocumento, folios, nit, comentarios, estado, metadatos,
                 bin_to_uuid(tipo_documental_id) as tipoDocumentalId, bin_to_uuid(area_id) as areaId,
                 bin_to_uuid(entidad_id) as entidadId, radicado_en as radicadoEn
            from radicado where id = ?`,
         [aBuffer(id)],
       );
-      return filas.length ? filas[0] : null;
+      if (!filas.length) return null;
+      const fila = filas[0];
+      return { ...fila, metadatos: typeof fila.metadatos === 'string' ? JSON.parse(fila.metadatos) : fila.metadatos ?? {} };
     },
 
-    async crearGenerado(datos, actor) {
+    async crearGenerado(datos, actor, cx) {
       const id = randomUUID();
-      await enTransaccion(async (cx) => {
-        await cx.execute(
-          `insert into documento_generado
-             (id, radicado_id, plantilla_id, plantilla_version, anexo_pdf_id, datos_render, generado_por, generado_en)
-           values (?, ?, ?, ?, ?, cast(? as json), ?, ?)`,
-          [
-            aBuffer(id), aBuffer(datos.radicadoId), aBuffer(datos.plantillaId), datos.version,
-            aBuffer(datos.anexoPdfId), JSON.stringify(datos.datos), aBuffer(actor.id), new Date(),
-          ],
-        );
-        await registrarEvento(cx, {
-          tipo: 'documento.generado',
-          entidad: 'radicado',
-          entidadId: datos.radicadoId,
-          actor,
-          detalle: `Se generó el documento de la plantilla ${datos.plantillaNombre} para el radicado.`,
-        });
+      await cx.execute(
+        `insert into documento_generado
+           (id, radicado_id, plantilla_id, plantilla_version, anexo_pdf_id, datos_render, generado_por, generado_en)
+         values (?, ?, ?, ?, ?, cast(? as json), ?, ?)`,
+        [
+          aBuffer(id), aBuffer(datos.radicadoId), aBuffer(datos.plantillaId), datos.version,
+          aBuffer(datos.anexoPdfId), JSON.stringify(datos.datos), aBuffer(actor.id), new Date(),
+        ],
+      );
+      await registrarEvento(cx, {
+        tipo: 'documento.generado',
+        entidad: 'radicado',
+        entidadId: datos.radicadoId,
+        actor,
+        detalle: `Se generó el documento de la plantilla ${datos.plantillaNombre} para el radicado.`,
       });
-      return this.generado(id);
+      return this.generado(id, cx);
     },
 
-    async generado(id) {
-      const [filas] = await pool.execute(
+    async generado(id, origen = pool) {
+      const [filas] = await origen.execute(
         `select bin_to_uuid(g.id) as id, bin_to_uuid(g.radicado_id) as radicadoId,
                 bin_to_uuid(g.plantilla_id) as plantillaId, p.nombre as plantillaNombre,
                 g.plantilla_version as version, bin_to_uuid(g.anexo_pdf_id) as anexoPdfId,

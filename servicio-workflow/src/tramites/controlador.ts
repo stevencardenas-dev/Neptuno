@@ -28,6 +28,18 @@ export class TramitesControlador {
     return this.servicio.asignarTipos(id, cuerpo, actor, token);
   }
 
+  @Get('flujos/:id/destino-expediente')
+  @RequierePermiso('flujos:administrar')
+  destinoExpediente(@Param('id') id: string) {
+    return this.servicio.destinoExpediente(id);
+  }
+
+  @Put('flujos/:id/destino-expediente')
+  @RequierePermiso('flujos:administrar')
+  asignarDestino(@Param('id') id: string, @Body() cuerpo: unknown, @ActorActual() actor: Actor, @TokenActual() token: string) {
+    return this.servicio.asignarDestino(id, cuerpo, actor, token);
+  }
+
   /** Flujos activos que atienden un tipo documental: al radicar o al enviar después. */
   @Get('flujos-disponibles')
   @RequierePermiso('radicados:crear', 'flujo:iniciar')

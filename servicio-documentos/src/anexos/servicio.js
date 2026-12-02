@@ -43,7 +43,7 @@ export function crearServicioAnexos({ repo, almacen }) {
   }
 
   /** Sube todos los objetos y luego inserta los registros; si algo falla, limpia el almacén. */
-  async function guardar(actor, preparados) {
+  async function guardar(actor, preparados, completar) {
     const subidos = [];
     try {
       for (const { anexo, contenido } of preparados) {
@@ -56,7 +56,7 @@ export function crearServicioAnexos({ repo, almacen }) {
       throw ErrorAlmacen();
     }
     try {
-      return await repo.insertarLote(preparados.map(({ anexo }) => anexo), actor);
+      return await repo.insertarLote(preparados.map(({ anexo }) => anexo), actor, completar);
     } catch (error) {
       // Ni objetos huérfanos ni registros a medias: si la base rechaza, se borra lo subido.
       await Promise.all(subidos.map((clave) => almacen.eliminar?.(clave).catch(() => {})));
@@ -101,10 +101,11 @@ export function crearServicioAnexos({ repo, almacen }) {
      * HU-038: los archivos que produce una plantilla (DOCX y PDF) son anexos con
      * procedencia PLANTILLA, para distinguirlos de los cargados por una persona.
      */
-    async cargarGenerados(actor, radicadoId, archivos) {
+    async cargarGenerados(actor, radicadoId, archivos, completar) {
       await radicadoDe(radicadoId);
       if (!Array.isArray(archivos) || !archivos.length) throw reglaInvalida('No hay archivos generados que guardar.');
-      return guardar(actor, archivos.map((archivo) => preparar({ radicadoId }, archivo, 'PLANTILLA')));
+      const preparados = archivos.map((archivo) => preparar({ radicadoId }, archivo, 'PLANTILLA'));
+      return guardar(actor, preparados, completar);
     },
 
     /** HU-034: anexos de un documento No radicable del expediente. */

@@ -1,12 +1,14 @@
+import { convertirDocxAPdf } from './convertir.js';
 import { randomUUID } from 'node:crypto';
 import { ErrorApi, conflicto, noEncontrado, reglaInvalida } from '../errores.js';
-import { crearPdf, marcadoresDeDocx, paginasDeTexto, renderizarDocx, textoDeDocx } from './documento.js';
+import { marcadoresDeDocx, paginasDeTexto, renderizarDocx, textoDeDocx } from './documento.js';
 import {
   CAMPOS_RADICADO,
   esquemaGenerar,
   esquemaOrigenes,
   esquemaPlantillaEditar,
   esquemaVariables,
+  esquemaTiposDocumentales,
   validar,
   validarDocx,
 } from './modelo.js';
@@ -20,7 +22,7 @@ const ORIGENES_POR_DEFECTO = ['INTERNO', 'EXTERNO'];
  * declaran sus variables y orígenes permitidos, y al generar se reemplazan los valores
  * del radicado (más los que envíe la persona) y se producen DOCX y PDF como anexos.
  */
-export function crearServicioPlantillas({ repo, anexos, almacen }) {
+export function crearServicioPlantillas({ repo, anexos, almacen, catalogos, convertirPdf = convertirDocxAPdf }) {
   async function exigirPlantilla(id) {
     const plantilla = await repo.obtener(id);
     if (!plantilla) throw noEncontrado('La plantilla no existe.');
@@ -39,7 +41,7 @@ export function crearServicioPlantillas({ repo, anexos, almacen }) {
   function variablesAutomaticas(marcadores) {
     return marcadores.map((etiqueta) => ({
       etiqueta,
-      campoOrigen: CAMPOS_RADICADO.includes(etiqueta) ? etiqueta : etiqueta,
+      campoOrigen: CAMPOS_RADICADO.includes(etiqueta) ? etiqueta : 'manual',
       obligatoria: true,
     }));
   }
@@ -53,7 +55,7 @@ export function crearServicioPlantillas({ repo, anexos, almacen }) {
     async obtener(id) {
       const plantilla = await exigirPlantilla(id);
       const { objetoClave: _clave, ...publica } = plantilla;
-      return publica;
+      return { ...publica, camposRadicado: CAMPOS_RADICADO };
     },
 
     /** HU-035: subir el DOCX y detectar sus variables. */
@@ -132,29 +134,28 @@ export function crearServicioPlantillas({ repo, anexos, almacen }) {
       return repo.reemplazarOrigenes(id, origenes, actor);
     },
 
+    async reemplazarTipos(actor, id, cuerpo) {
+      await exigirPlantilla(id);
+      const { tipoDocumentalIds } = validar(esquemaTiposDocumentales, cuerpo);
+      const ids = [...new Set(tipoDocumentalIds.map((tipoId) => tipoId.toLowerCase()))];
+      const tipos = await Promise.all(ids.map((tipoId) => catalogos.tipoDocumental(tipoId, actor.token)));
+      if (tipos.some((tipo) => tipo?.estado !== 'ACTIVO')) {
+        throw reglaInvalida('Todos los tipos documentales vinculados deben existir y estar activos.');
+      }
+      return repo.reemplazarTipos(id, ids, actor);
+    },
+
     /** Muestra el texto paginado del PDF y conserva los marcadores sin valor de ejemplo. */
-    async previsualizarCatalogo(plantillaId, cuerpo) {
+    async previsualizarCatalogo(plantillaId, cuerpo, pdf = false) {
       const { datos } = validar(esquemaGenerar, { plantillaId, datos: cuerpo.datos ?? {} });
       const plantilla = await exigirPlantilla(plantillaId);
       const valores = Object.fromEntries(plantilla.variables
         .filter(({ etiqueta }) => Object.hasOwn(datos, etiqueta) && String(datos[etiqueta]).trim())
         .map(({ etiqueta }) => [etiqueta, datos[etiqueta]]));
-      const texto = await textoDeDocx(await leerOriginal(plantilla), valores);
+      const original = await leerOriginal(plantilla);
+      if (pdf) return convertirPdf(await renderizarDocx(original, valores));
+      const texto = await textoDeDocx(original, valores);
       return { paginas: paginasDeTexto(texto).map((lineas) => lineas.join('\n')) };
-    },
-
-    /**
-     * Vista previa descargable en PDF desde el catálogo de plantillas. Se renderiza el DOCX
-     * con el nombre de cada campo como valor de muestra («Metadato: asunto»), así se ve la
-     * maqueta completa —logo, encabezado y pie— sin depender de un radicado.
-     */
-    async vistaPreviaPdf(plantillaId) {
-      const plantilla = await exigirPlantilla(plantillaId);
-      const valores = Object.fromEntries(
-        plantilla.variables.map(({ etiqueta, campoOrigen }) => [etiqueta, `(${campoOrigen})`]),
-      );
-      const docx = await renderizarDocx(await leerOriginal(plantilla), valores);
-      return crearPdf(await textoDeDocx(docx), plantilla.nombre);
     },
 
     /** HU-037: renderiza sin guardar, para que el radicador vea el documento antes de anexarlo. */
@@ -170,17 +171,30 @@ export function crearServicioPlantillas({ repo, anexos, almacen }) {
         throw reglaInvalida(`La plantilla no está vinculada al origen ${radicado.origen} del radicado.`);
       }
 
+      if (!plantilla.tipoDocumentalIds.includes(radicado.tipoDocumentalId)) {
+        throw reglaInvalida('La plantilla no está vinculada al tipo documental del radicado.');
+      }
+
       const valores = Object.create(null);
       const faltantes = [];
       for (const variable of plantilla.variables) {
-        const elegir = (clave) => Object.hasOwn(datos, clave) ? datos[clave] : undefined;
-        const valor = elegir(variable.etiqueta) ?? elegir(variable.campoOrigen)
-          ?? (Object.hasOwn(radicado, variable.campoOrigen) ? radicado[variable.campoOrigen] : undefined);
+        const elegir = (clave) => {
+          if (!Object.hasOwn(datos, clave)) return undefined;
+          const valor = datos[clave];
+          return String(valor).trim() ? valor : undefined;
+        };
+        const campo = variable.campoOrigen;
+        const metadato = CAMPOS_RADICADO.includes(campo) && Object.hasOwn(radicado, campo);
+        const adicional = radicado.metadatos?.[variable.etiqueta] ?? radicado.metadatos?.[campo];
+        const valor = elegir(variable.etiqueta)
+          ?? (campo !== 'manual' ? elegir(campo) : undefined)
+          ?? (metadato ? radicado[campo] : undefined)
+          ?? adicional;
         if (valor === undefined || valor === null || String(valor).trim() === '') {
           if (variable.obligatoria) faltantes.push(variable.etiqueta);
           else valores[variable.etiqueta] = '';
         } else {
-          valores[variable.etiqueta] = String(valor);
+          valores[variable.etiqueta] = valor instanceof Date ? valor.toISOString() : String(valor);
         }
       }
       if (faltantes.length) {
@@ -188,7 +202,7 @@ export function crearServicioPlantillas({ repo, anexos, almacen }) {
       }
 
       const docx = await renderizarDocx(await leerOriginal(plantilla), valores);
-      const pdf = crearPdf(await textoDeDocx(docx), plantilla.nombre);
+      const pdf = await convertirPdf(docx);
       return { plantilla, radicado, valores, docx, pdf };
     },
 
@@ -197,22 +211,20 @@ export function crearServicioPlantillas({ repo, anexos, almacen }) {
       const { plantillaId } = validar(esquemaGenerar, cuerpo);
       const { plantilla, radicado, valores, docx, pdf } = await this.vistaPrevia(actor, plantillaId, { ...cuerpo, radicadoId });
       const base = `${plantilla.nombre} - ${radicado.codigo}`.replace(/[\\/:*?"<>|]/g, '-');
-      const [anexoDocx, anexoPdf] = await anexos.cargarGenerados(actor, radicadoId, [
+      return anexos.cargarGenerados(actor, radicadoId, [
         { nombre: `${base}.docx`, tipoMime: DOCX_MIME, contenido: docx },
         { nombre: `${base}.pdf`, tipoMime: PDF_MIME, contenido: pdf },
-      ]);
-      const generado = await repo.crearGenerado(
-        {
+      ], async (cx, [anexoDocx, anexoPdf]) => {
+        const generado = await repo.crearGenerado({
           radicadoId,
           plantillaId,
           plantillaNombre: plantilla.nombre,
           version: plantilla.version,
           anexoPdfId: anexoPdf.id,
           datos: valores,
-        },
-        actor,
-      );
-      return { ...generado, docx: anexoDocx, pdf: anexoPdf };
+        }, actor, cx);
+        return { ...generado, docx: anexoDocx, pdf: anexoPdf };
+      });
     },
 
     /** HU-037: documentos ya generados para un radicado. */

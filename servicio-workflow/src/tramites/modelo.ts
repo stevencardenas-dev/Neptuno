@@ -51,6 +51,10 @@ const identificador = (campo: string) =>
   z.string({ required_error: `${campo} es obligatorio.` }).refine((valor) => UUID.test(valor), `${campo} no es válido.`);
 
 /** Los tipos documentales que atiende un flujo. Lista vacía = el flujo no se ofrece al radicar. */
+export const esquemaDestinoExpediente = z.object({
+  carpetaId: z.string().uuid('La carpeta no es válida.'),
+}).strict();
+
 export const esquemaTiposDocumentales = z.object({
   tipoDocumentalIds: z
     .array(identificador('El tipo documental'), { required_error: 'Indica los tipos documentales.' })
@@ -110,6 +114,7 @@ export type FirmarTarea = z.infer<typeof esquemaFirmar>;
 
 /** Flujo entre los que puede elegir quien radica un documento de ese tipo. */
 export interface FlujoDisponible {
+  carpetaDestinoId: string | null;
   id: string;
   nombre: string;
   descripcion: string | null;

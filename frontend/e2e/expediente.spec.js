@@ -35,19 +35,13 @@ test('el Radicador ve el archivo y navega los documentos sin descuadrar Expedien
   const nodo = page.getByRole('button', { name: /^Visitas técnicas/ })
   await nodo.click()
   await expect(nodo).toHaveAttribute('aria-pressed', 'true')
-  // El árbol y su resumen van en la primera pestaña; el contenido, en la segunda.
-  const arbol = await page.locator('.expediente-arbol').boundingBox()
   const seleccion = await page.locator('.expediente-carpeta').boundingBox()
-  expect(arbol.width).toBeLessThan(seleccion.width)
-  expect(arbol.height).toBeCloseTo(seleccion.height, 0)
-
-  await page.getByRole('tab', { name: 'Contenido' }).click()
+  const vistas = page.getByRole('navigation', { name: 'Vistas del expediente' })
+  await vistas.getByRole('button', { name: 'Radicados' }).click()
   const archivados = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Radicados archivados', exact: true }) })
   await expect(archivados.getByRole('cell', { name: '2026120110002' })).toBeVisible()
-
-  const tabla = await archivados.boundingBox()
-  expect(tabla.width).toBeGreaterThan(seleccion.width)
-
+  expect((await archivados.boundingBox()).width).toBeGreaterThan(seleccion.width)
+  await vistas.getByRole('button', { name: 'Documentos' }).click()
   await page.getByRole('navigation', { name: 'Paginación de documentos de la carpeta' })
     .getByRole('button', { name: 'Siguiente' }).click()
   await expect(page.getByRole('cell', { name: 'Documento de apoyo 12' })).toBeVisible()
@@ -55,5 +49,6 @@ test('el Radicador ve el archivo y navega los documentos sin descuadrar Expedien
   await page.setViewportSize({ width: 390, height: 844 })
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth))
     .toBe(0)
+  await vistas.getByRole('button', { name: 'Radicados' }).click()
   await expect(archivados.getByRole('cell', { name: '2026120110002' })).toBeVisible()
 })

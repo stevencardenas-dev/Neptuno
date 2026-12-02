@@ -18,6 +18,11 @@ export function crearRutasRadicados(servicio) {
     res.json(await servicio.listar(req.query));
   });
 
+  r.get('/subtipos/:tipoId', requierePermiso('radicados:crear', 'radicados:editar', 'radicados:consultar'), async (req, res) => {
+    if (!UUID.test(req.params.tipoId)) throw noEncontrado('El tipo documental no existe.');
+    res.json(await servicio.subtipos(req.actor, req.params.tipoId));
+  });
+
   r.get('/:id', requierePermiso('radicados:consultar'), async (req, res) => {
     res.json(await servicio.obtener(req.params.id));
   });

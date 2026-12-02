@@ -58,7 +58,7 @@ export function crearRepositorioAnexos(pool) {
     },
 
     /** HU-027: varios anexos entran en una sola transacción. */
-    async insertarLote(anexos, actor) {
+    async insertarLote(anexos, actor, completar) {
       const ids = anexos.map(() => randomUUID());
       return enTransaccion(async (cx) => {
         for (const [indice, datos] of anexos.entries()) {
@@ -81,7 +81,7 @@ export function crearRepositorioAnexos(pool) {
         }
         const leidos = [];
         for (const id of ids) leidos.push(aAnexo(await leer(cx, id)));
-        return leidos;
+        return completar ? completar(cx, leidos) : leidos;
       });
     },
 

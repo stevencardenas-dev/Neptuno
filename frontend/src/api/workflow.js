@@ -125,6 +125,14 @@ export function asignarTiposDeFlujo(id, tipoDocumentalIds) {
 }
 
 /** Flujos activos entre los que puede elegir quien radica un documento de ese tipo. */
+export function destinoExpedienteDeFlujo(id) {
+  return peticion(`/flujos/${id}/destino-expediente`, { base: BASE_WORKFLOW })
+}
+
+export function asignarDestinoExpedienteDeFlujo(id, carpetaId) {
+  return peticion(`/flujos/${id}/destino-expediente`, { metodo: 'PUT', cuerpo: { carpetaId }, base: BASE_WORKFLOW })
+}
+
 export function flujosDisponibles(tipoDocumentalId) {
   return peticion('/flujos-disponibles', { parametros: { tipoDocumentalId }, base: BASE_WORKFLOW })
 }

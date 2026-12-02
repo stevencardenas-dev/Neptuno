@@ -78,6 +78,7 @@ const RADICADO = uuid(10);
 const FLUJO = uuid(20);
 const VERSION = uuid(21);
 const PASO_INICIAL = uuid(22);
+const CARPETA = uuid(23);
 const TIPO = uuid(30);
 const OTRO_TIPO = uuid(31);
 
@@ -89,9 +90,9 @@ const actor: Actor = {
   permisos: new Set(['radicados:crear']),
 };
 
-function escenario(opciones: { radicado?: Partial<ResumenRadicado>; atiende?: string[]; falloAviso?: boolean; activo?: boolean } = {}) {
+function escenario(opciones: { radicado?: Partial<ResumenRadicado>; atiende?: string[]; falloArchivo?: boolean; activo?: boolean; carpetaDestinoId?: string | null } = {}) {
   const creados: any[] = [];
-  const avisos: string[] = [];
+  const avisos: unknown[] = [];
   const radicado: ResumenRadicado = {
     id: RADICADO,
     codigo: 'RAD-2026-000007',
@@ -101,12 +102,16 @@ function escenario(opciones: { radicado?: Partial<ResumenRadicado>; atiende?: st
     origen: 'INTERNO',
     areaId: uuid(50),
     radicadoPor: actor.id,
+    version: 4,
     ...opciones.radicado,
   };
   const atiende = opciones.atiende ?? [TIPO];
   const repo = {
     async flujoActivo(id: string) {
-      return opciones.activo === false || id !== FLUJO ? null : { id: FLUJO, nombre: 'Compras', versionId: VERSION, sla: 60 };
+      return opciones.activo === false || id !== FLUJO ? null : {
+        id: FLUJO, nombre: 'Compras', versionId: VERSION, sla: 60,
+        carpetaDestinoId: opciones.carpetaDestinoId === undefined ? CARPETA : opciones.carpetaDestinoId,
+      };
     },
     async estadoInicial() {
       return { id: PASO_INICIAL, nombre: 'Recepción', tipo: 'INICIAL', slaMinutos: null };
@@ -114,7 +119,8 @@ function escenario(opciones: { radicado?: Partial<ResumenRadicado>; atiende?: st
     async atiendeTipo(flujoId: string, tipoId: string) {
       return flujoId === FLUJO && atiende.includes(tipoId);
     },
-    async crear(datos: any) {
+    async crear(datos: any, _actor: unknown, archivar: () => Promise<void>) {
+      await archivar();
       creados.push(datos);
       return uuid(60);
     },
@@ -129,9 +135,10 @@ function escenario(opciones: { radicado?: Partial<ResumenRadicado>; atiende?: st
     async anexos() {
       return [];
     },
-    async marcarEstado(_id, estado) {
-      if (opciones.falloAviso) throw new Error('documentos no responde');
-      avisos.push(estado);
+    async validarDestino() {},
+    async marcarEstado(_id, estado, archivo) {
+      if (opciones.falloArchivo) throw new Error('documentos no responde');
+      avisos.push({ estado, archivo });
     },
   };
   const servicio = new ServicioTramites(repo, documentos, {} as any);
@@ -160,7 +167,7 @@ test('al iniciar se usan los datos del radicado leídos de documentos y se avisa
   assert.equal(creados[0].radicadoAsunto, 'Solicitud de compra');
   assert.equal(creados[0].versionId, VERSION);
   assert.equal(creados[0].estadoInicial.id, PASO_INICIAL);
-  assert.deepEqual(avisos, ['EN_TRAMITE']);
+  assert.deepEqual(avisos, [{ estado: 'EN_TRAMITE', archivo: { carpetaId: CARPETA, version: 4 } }]);
 });
 
 test('el flujo tiene que atender el tipo documental del radicado, no el del cuerpo', async () => {
@@ -186,17 +193,16 @@ test('un radicado anulado, en trámite o finalizado no se envía a un flujo', as
   }
 });
 
-test('si el aviso a documentos falla el trámite queda abierto igual', async () => {
-  const { servicio, creados } = escenario({ falloAviso: true });
-  const avisar = console.warn;
-  console.warn = () => {};
-  try {
-    const tramite = await servicio.iniciar({ radicadoId: RADICADO, flujoId: FLUJO }, actor);
-    assert.equal(tramite?.id, uuid(60));
-    assert.equal(creados.length, 1);
-  } finally {
-    console.warn = avisar;
-  }
+test('sin destino configurado no se abre el trámite', async () => {
+  const { servicio, creados } = escenario({ carpetaDestinoId: null });
+  assert.equal(await estadoDe(servicio.iniciar({ radicadoId: RADICADO, flujoId: FLUJO }, actor)), 422);
+  assert.equal(creados.length, 0);
+});
+
+test('si el archivo en documentos falla el trámite no se confirma', async () => {
+  const { servicio, creados } = escenario({ falloArchivo: true });
+  await assert.rejects(servicio.iniciar({ radicadoId: RADICADO, flujoId: FLUJO }, actor), /documentos no responde/);
+  assert.equal(creados.length, 0);
 });
 
 // Abrir un trámite admite cualquiera de los dos permisos: `radicados:crear` (lo abre

@@ -32,12 +32,7 @@ const ACCIONES = {
  * Regla de negocio de cada botón, dicha donde está el botón. La explicación no depende de
  * lo que pasó antes en el recorrido: quien decide ve qué mueve cada acción y qué exige.
  */
-const REGLAS = {
-  APROBAR: (destino) => `Aprueba este paso y deja la tarea en «${destino}». No exige observación.`,
-  ENVIAR: (destino) => `Cierra este paso y pasa la tarea a «${destino}». No exige observación.`,
-  DEVOLVER: (destino) => `Devuelve el trámite a «${destino}». Exige una observación de 3 caracteres o más.`,
-  CANCELAR: (destino) => `Cancela el trámite: termina en «${destino}» y el radicado vuelve a Radicado. Exige observación.`,
-}
+
 
 /** Plazo de la tarea: el semáforo se calcula contra `venceEn` (HU-073, HU-074). */
 function plazo(tarea) {
@@ -65,9 +60,14 @@ function AtenderTarea({ tarea, onCerrar, onHecho, puedeFirmar }) {
 
   const tramite = detalle.datos
   const abierta = tramite?.tareaAbierta
-  const acciones = abierta?.acciones ?? tarea.acciones
+  const { puede } = useSesion()
+  const acciones = (abierta?.acciones ?? tarea.acciones ?? []).filter((accion) =>
+    !['DEVOLVER', 'CANCELAR'].includes(accion.accion) || puede('flujo:rechazar'),
+  )
+  const tomadaPorMi = abierta?.estado === 'TOMADA' && abierta?.esMia === true
   const propia = abierta ? abierta.estado === 'PENDIENTE' || abierta.esMia : tarea.estado === 'PENDIENTE' || tarea.esMia
   const exigeMotivo = (accion) => accion === 'DEVOLVER' || accion === 'CANCELAR'
+  const [pendiente, setPendiente] = useState(null)
   const motivoListo = observacion.trim().length >= 3
 
   async function ejecutar(accion) {
@@ -132,6 +132,19 @@ function AtenderTarea({ tarea, onCerrar, onHecho, puedeFirmar }) {
   const tonoPlazo = plazo(tarea)
   const estado = estadoTarea(tarea)
 
+  if (pendiente) return (
+    <Modal open title={pendiente.accion === 'DEVOLVER' ? 'Devolver para corrección' : 'Cancelar el trámite'} onClose={() => setPendiente(null)} footer={[
+        <button key="volver" className="btn secondary" onClick={() => setPendiente(null)}>Volver</button>,
+        <button key="confirmar" className="btn" disabled={!motivoListo || Boolean(enviando)} onClick={() => { setPendiente(null); ejecutar(pendiente.accion) }}>Confirmar {pendiente.accion === 'DEVOLVER' ? 'devolución' : 'cancelación'}</button>,
+      ]}>
+        <p><strong>Destino:</strong> {pendiente.destinoNombre}</p>
+        <label className="field">{pendiente.accion === 'DEVOLVER' ? '¿Qué debe corregir el responsable anterior?' : '¿Por qué se cierra el trámite?'}
+          <textarea autoFocus value={observacion} maxLength={2000} onChange={(e) => setObservacion(e.target.value)} />
+          <small>Motivo obligatorio · mínimo 3 caracteres</small>
+        </label>
+    </Modal>
+  )
+
   return (
     <Modal
       open
@@ -151,26 +164,26 @@ function AtenderTarea({ tarea, onCerrar, onHecho, puedeFirmar }) {
             {enviando === 'LIBERAR' ? 'Liberando…' : 'Liberar'}
           </button>,
         ] : []),
-        ...(propia && exigeFirma && !yaFirmada && puedeFirmar ? [
+        ...(tomadaPorMi && exigeFirma && !yaFirmada && puedeFirmar ? [
           <button key="f" className="btn" type="button" disabled={firmando} onClick={firmar}>
             <IconEscudo size={15} /> {firmando ? 'Firmando…' : 'Firmar'}
           </button>,
         ] : []),
-        ...(propia ? acciones.map((accion) => (
+        ...(tomadaPorMi ? acciones.map((accion) => (
           <button
             key={accion.transicionId}
             className={`btn${accion.accion === 'CANCELAR' ? ' danger' : accion.accion === 'DEVOLVER' ? ' secondary' : ''}`}
             type="button"
-            disabled={Boolean(enviando) || bloqueaFirma || (exigeMotivo(accion.accion) && !motivoListo)}
-            title={bloqueaFirma ? 'Este paso exige tu firma electrónica antes de avanzar.'
-              : exigeMotivo(accion.accion) && !motivoListo ? 'Escribe el motivo (mínimo 3 caracteres).' : undefined}
-            onClick={() => ejecutar(accion.accion)}
+            disabled={Boolean(enviando) || bloqueaFirma}
+            title={bloqueaFirma ? 'Firma el documento antes de avanzar.' : accion.destinoNombre}
+            onClick={() => exigeMotivo(accion.accion) ? setPendiente(accion) : ejecutar(accion.accion)}
           >
             {enviando === accion.accion ? 'Guardando…' : accion.etiqueta}
           </button>
         )) : []),
       ]}
     >
+
       {detalle.cargando ? <p className="muted small">Consultando el trámite…</p> : null}
       {detalle.error ? <div className="error-message">{detalle.error}</div> : null}
 
@@ -197,7 +210,7 @@ function AtenderTarea({ tarea, onCerrar, onHecho, puedeFirmar }) {
 
           {tramite.documento ? (
             <div className="dato">
-              <span className="k">Documento del trámite (HU-065)</span>
+              <span className="k">Documento del trámite</span>
               <KV items={[
                 { k: 'Código', v: tramite.documento.codigo },
                 { k: 'Origen', v: etiquetaOrigen(tramite.documento.origen) },
@@ -208,7 +221,7 @@ function AtenderTarea({ tarea, onCerrar, onHecho, puedeFirmar }) {
 
           {tramite.anexos?.length ? (
             <div className="dato">
-              <span className="k">Anexos del radicado (HU-065)</span>
+              <span className="k">Anexos del radicado</span>
               <ul>
                 {tramite.anexos.map((anexo) => (
                   <li key={anexo.id}>
@@ -221,7 +234,7 @@ function AtenderTarea({ tarea, onCerrar, onHecho, puedeFirmar }) {
 
           {tramite.firmas?.length ? (
             <div className="dato">
-              <span className="k">Firmas aplicadas (HU-077)</span>
+              <span className="k">Firmas aplicadas</span>
               <ul>
                 {tramite.firmas.map((firma) => (
                   <li key={firma.id}>
@@ -233,25 +246,7 @@ function AtenderTarea({ tarea, onCerrar, onHecho, puedeFirmar }) {
             </div>
           ) : null}
 
-          {propia && acciones.length ? (
-            <div className="dato">
-              <span className="k">Qué hace cada botón</span>
-              <ul className="reglas-accion">
-                {acciones.map((accion) => (
-                  <li key={accion.transicionId}>
-                    <strong>{accion.etiqueta}</strong>
-                    <span>{(REGLAS[accion.accion] ?? (() => 'Mueve el trámite al paso siguiente.'))(accion.destinoNombre)}</span>
-                  </li>
-                ))}
-              </ul>
-              <span className="hint">
-                «Devolver» y «Cancelar» piden la observación antes de habilitarse: sin ella el
-                botón queda bloqueado.{bloqueaFirma ? ' Este paso también exige tu firma electrónica.' : ''}
-              </span>
-            </div>
-          ) : null}
-
-          {propia && acciones.length ? (
+          {tomadaPorMi && acciones.length ? (
             <div className="field">
               <label htmlFor="tarea-observacion">Observación</label>
               <textarea
@@ -260,7 +255,7 @@ function AtenderTarea({ tarea, onCerrar, onHecho, puedeFirmar }) {
                 maxLength={2000}
                 value={observacion}
                 onChange={(e) => setObservacion(e.target.value)}
-                placeholder={exigeFirma && !yaFirmada ? 'Firma primero para habilitar las acciones.' : 'Obligatoria al devolver o cancelar; opcional al aprobar.'}
+                placeholder="Comentario para el historial (opcional)"
               />
               <span className="hint">La observación queda en el recorrido del trámite y en la bitácora.</span>
             </div>
@@ -284,8 +279,8 @@ function AtenderTarea({ tarea, onCerrar, onHecho, puedeFirmar }) {
             </div>
           ) : null}
 
-          <div>
-            <h4 className="k" style={{ marginBottom: 8 }}>Recorrido del trámite</h4>
+          <details>
+            <summary>Recorrido del trámite</summary>
             <TablaPaginada key={tramite.id} filas={tramite.movimientos ?? []} etiqueta="movimientos">
               {(filas) => (
                 <table className="data">
@@ -316,7 +311,7 @@ function AtenderTarea({ tarea, onCerrar, onHecho, puedeFirmar }) {
               )}
             </TablaPaginada>
               {!(tramite.movimientos ?? []).length ? <div className="empty">Todavía no hay movimientos.</div> : null}
-          </div>
+          </details>
         </div>
       ) : null}
     </Modal>

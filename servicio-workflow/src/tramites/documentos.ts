@@ -1,4 +1,4 @@
-import { ErrorApi, conflicto, noEncontrado } from '../errores';
+import { ErrorApi, conflicto, noEncontrado, noProcesable, prohibido } from '../errores';
 import type { AnexoResumen } from './modelo';
 
 /**
@@ -17,13 +17,17 @@ export interface ResumenRadicado {
   origen: string;
   areaId: string;
   radicadoPor: string;
+  version: number;
+  guardarEnExpediente?: boolean | null;
 }
 
 export interface ClienteDocumentos {
   radicado(id: string): Promise<ResumenRadicado>;
   /** HU-065: anexos del radicado para mostrarlos en la tarea. */
   anexos(id: string): Promise<AnexoResumen[]>;
-  marcarEstado(id: string, estado: 'EN_TRAMITE' | 'FINALIZADO' | 'RADICADO'): Promise<void>;
+  validarDestino(id: string, token: string): Promise<void>;
+  marcarEstado(id: string, estado: 'EN_TRAMITE' | 'FINALIZADO' | 'RADICADO',
+    archivo?: { carpetaId: string | null; nombreFlujo?: string; version: number }): Promise<void>;
 }
 
 export const DOCUMENTOS = 'DOCUMENTOS';
@@ -31,12 +35,12 @@ export const DOCUMENTOS = 'DOCUMENTOS';
 const ESPERA_MS = 8000;
 
 export function crearClienteDocumentos({ url, clave }: { url: string; clave: string }): ClienteDocumentos {
-  async function llamar(ruta: string, init: RequestInit = {}): Promise<Response> {
+  async function llamar(ruta: string, init: RequestInit = {}, token?: string): Promise<Response> {
     try {
-      return await fetch(`${url}/api/documentos/interno${ruta}`, {
+      return await fetch(`${url}/api/documentos${token ? '' : '/interno'}${ruta}`, {
         ...init,
         headers: {
-          'X-Servicio-Clave': clave,
+          ...(token ? { Authorization: `Bearer ${token}` } : { 'X-Servicio-Clave': clave }),
           ...(init.body ? { 'Content-Type': 'application/json' } : {}),
           ...init.headers,
         },
@@ -62,12 +66,23 @@ export function crearClienteDocumentos({ url, clave }: { url: string; clave: str
       return (await respuesta.json()) as AnexoResumen[];
     },
 
-    async marcarEstado(id, estado) {
+    async validarDestino(id, token) {
+      const respuesta = await llamar(`/expediente/carpetas/${id}/destino-flujo`, {}, token);
+      if (respuesta.status === 404) throw noEncontrado('La carpeta de destino no existe o está inactiva.');
+      if (respuesta.status === 403) throw prohibido('No tienes permiso de carga en la carpeta de destino.');
+      if (!respuesta.ok) throw new ErrorApi(502, 'DOCUMENTOS_ERROR', 'No se pudo validar la carpeta de destino.');
+    },
+
+    async marcarEstado(id, estado, archivo) {
       const respuesta = await llamar(`/radicados/${id}/estado`, {
         method: 'PATCH',
-        body: JSON.stringify({ estado }),
+        body: JSON.stringify({ estado, ...archivo }),
       });
       if (respuesta.status === 404) throw noEncontrado('El radicado no existe.');
+      if (respuesta.status === 400 && archivo) {
+        const error = await respuesta.json().catch(() => null) as { mensaje?: string } | null;
+        throw noProcesable(error?.mensaje ?? 'El radicado no se pudo archivar en el destino del flujo.');
+      }
       if (respuesta.status === 400 || respuesta.status === 409) {
         throw conflicto('El radicado no admite el cambio de estado que pide el trámite.');
       }

@@ -12,6 +12,12 @@ const TIPO = '11111111-1111-4111-8111-111111111111';
 const AREA = '44444444-4444-4444-8444-444444444444';
 const USUARIO = '55555555-5555-4555-8555-555555555555';
 const FLUJO = '66666666-6666-4666-8666-666666666666';
+const CARPETA = '88888888-8888-4888-8888-888888888888';
+const CARPETA_MANUAL = '99999999-9999-4999-8999-999999999999';
+const expediente = {
+  carpeta: async (id) => [CARPETA, CARPETA_MANUAL].includes(id) ? { id, estado: 'ACTIVO' } : null,
+  nivelAcceso: async () => 'CARGAR',
+};
 const OTRO_FLUJO = '77777777-7777-4777-8777-777777777777';
 
 const catalogos = {
@@ -21,7 +27,7 @@ const catalogos = {
 };
 
 async function token() {
-  return new SignJWT({ typ: 'ACCESO', correo: 'ana@neptuno.gov.co', areaId: AREA, roles: ['Radicador'], permisos: ['radicados:crear'] })
+  return new SignJWT({ typ: 'ACCESO', correo: 'ana@neptuno.gov.co', areaId: AREA, roles: ['Radicador'], permisos: ['radicados:crear', 'radicados:editar'] })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(USUARIO)
     .setIssuer(EMISOR)
@@ -43,7 +49,7 @@ describe('radicación con flujo de trabajo', () => {
   let servidor, base, iniciados, falloInicio;
 
   const workflow = {
-    async flujosDisponibles(tipoId) { return tipoId === TIPO ? [{ id: FLUJO, nombre: 'Compras' }] : []; },
+    async flujosDisponibles(tipoId) { return tipoId === TIPO ? [{ id: FLUJO, nombre: 'Compras', carpetaDestinoId: CARPETA }] : []; },
     async iniciarTramite(datos) {
       if (falloInicio) throw new ErrorApi(503, 'SERVICIO_NO_DISPONIBLE', 'No se pudo consultar servicio-workflow.');
       iniciados.push(datos);
@@ -52,7 +58,7 @@ describe('radicación con flujo de trabajo', () => {
   };
 
   before(async () => {
-    const app = crearApp({ config: { jwt: { secreto: SECRETO, emisor: EMISOR } }, repo: crearRepositorioMemoria(), catalogos, workflow });
+    const app = crearApp({ config: { jwt: { secreto: SECRETO, emisor: EMISOR } }, repo: crearRepositorioMemoria(), repoExpediente: expediente, catalogos, workflow });
     await new Promise((ok) => { servidor = app.listen(0, ok); });
     base = `http://127.0.0.1:${servidor.address().port}/api/documentos/radicados`;
   });
@@ -94,6 +100,13 @@ describe('radicación con flujo de trabajo', () => {
     assert.equal(iniciados.length, 0);
   });
 
+  it('rechaza una carpeta manual cuando el radicado se envía a un flujo', async () => {
+    const { estado, cuerpo: error } = await radicar({ flujoId: FLUJO, carpetaId: CARPETA });
+    assert.equal(estado, 400);
+    assert.match(error.mensaje, /la determina el flujo/i);
+    assert.equal(iniciados.length, 0);
+  });
+
   it('si el trámite no arranca, el radicado queda creado y se avisa', async () => {
     falloInicio = true;
     const { estado, cuerpo: radicado } = await radicar({ flujoId: FLUJO });
@@ -117,13 +130,13 @@ describe('radicación con flujo y vuelta por la API interna', () => {
     });
 
   const workflow = {
-    async flujosDisponibles() { return [{ id: FLUJO, nombre: 'Compras' }]; },
+    async flujosDisponibles() { return [{ id: FLUJO, nombre: 'Compras', carpetaDestinoId: CARPETA }]; },
     async iniciarTramite(datos) {
       const radicado = await (await interno(`/radicados/${datos.radicadoId}`)).json();
       leidos.push(radicado);
       const marcado = await interno(`/radicados/${datos.radicadoId}/estado`, {
         method: 'PATCH',
-        body: JSON.stringify({ estado: 'EN_TRAMITE' }),
+        body: JSON.stringify({ estado: 'EN_TRAMITE', carpetaId: CARPETA, version: radicado.version }),
       });
       assert.equal(marcado.status, 200);
       return { id: 'tramite-2', radicadoId: radicado.id, estadoActual: 'Recepción' };
@@ -134,6 +147,7 @@ describe('radicación con flujo y vuelta por la API interna', () => {
     const app = crearApp({
       config: { jwt: { secreto: SECRETO, emisor: EMISOR }, claveServicios: CLAVE },
       repo: crearRepositorioMemoria(),
+      repoExpediente: expediente,
       catalogos,
       workflow,
     });
@@ -157,8 +171,33 @@ describe('radicación con flujo y vuelta por la API interna', () => {
     assert.equal(leidos[0].codigo, radicado.codigo);
     // Lo que se devuelve es el radicado vigente, no la copia de antes del trámite.
     assert.equal(radicado.estado, 'EN_TRAMITE');
+    assert.equal(radicado.carpetaId, CARPETA);
+    assert.equal(radicado.archivoPorFlujo, true);
     assert.equal(radicado.tramite.id, 'tramite-2');
     assert.equal(radicado.advertencia, undefined);
+  });
+
+  it('archiva un radicado existente en la carpeta del flujo y bloquea el cambio manual', async () => {
+    const cabeceras = { Authorization: `Bearer ${await token()}`, 'Content-Type': 'application/json' };
+    const respuesta = await fetch(`${raiz}/api/documentos/radicados`, {
+      method: 'POST',
+      headers: cabeceras,
+      body: JSON.stringify(cuerpo({ carpetaId: CARPETA_MANUAL })),
+    });
+    assert.equal(respuesta.status, 201);
+    const inicial = await respuesta.json();
+    assert.equal(inicial.carpetaId, CARPETA_MANUAL);
+
+    await workflow.iniciarTramite({ radicadoId: inicial.id });
+    const editado = await fetch(`${raiz}/api/documentos/radicados/${inicial.id}`, {
+      method: 'PUT',
+      headers: cabeceras,
+      body: JSON.stringify({ version: inicial.version + 1, carpetaId: null, asunto: 'Otro asunto' }),
+    });
+    assert.equal(editado.status, 400);
+    assert.match((await editado.json()).mensaje, /la determina el flujo/i);
+    const existente = await interno(`/radicados/${inicial.id}`);
+    assert.equal((await existente.json()).estado, 'EN_TRAMITE');
   });
 
   it('la API interna exige la clave de servicio', async () => {

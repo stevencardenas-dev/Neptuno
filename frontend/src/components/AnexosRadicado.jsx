@@ -14,8 +14,8 @@ export const TIPOS_DE_ANEXO = '.pdf,.png,.jpg,.jpeg,.docx,.xlsx'
  * motivo. El archivo viaja como cuerpo binario y la descarga va autenticada, así que
  * se recibe como Blob y se guarda desde el navegador.
  */
-export function AnexosRadicado({ radicadoId, puedeCargar, puedeEliminar }) {
-  const lista = usePeticion(() => listarAnexos(radicadoId), [radicadoId])
+export function AnexosRadicado({ radicadoId, puedeCargar, puedeEliminar, revision = 0 }) {
+  const lista = usePeticion(() => listarAnexos(radicadoId), [radicadoId, revision])
   const [subiendo, setSubiendo] = useState(false)
   const [descargando, setDescargando] = useState('')
   const [porEliminar, setPorEliminar] = useState(null)

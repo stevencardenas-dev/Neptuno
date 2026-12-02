@@ -21,7 +21,7 @@ export function crearRepositorioMemoria() {
       const consecutivo = (consecutivos.get(clave) ?? 0) + 1;
       consecutivos.set(clave, consecutivo);
       const radicado = {
-        entidadId: null, carpetaId: null, comentarios: null, actualizadoPor: null, actualizadoEn: null,
+        entidadId: null, carpetaId: null, archivoPorFlujo: false, comentarios: null, actualizadoPor: null, actualizadoEn: null,
         ...datos,
         id: randomUUID(),
         codigo: formatearCodigo(fecha, digito, consecutivo),
@@ -35,13 +35,6 @@ export function crearRepositorioMemoria() {
     async obtener(id) {
       const r = radicados.get(id);
       return r ? copia(r) : null;
-    },
-
-    async moverACarpeta(id, carpetaId) {
-      const r = radicados.get(id);
-      if (!r) return null;
-      r.carpetaId = carpetaId;
-      return copia(r);
     },
 
     async buscar(f) {

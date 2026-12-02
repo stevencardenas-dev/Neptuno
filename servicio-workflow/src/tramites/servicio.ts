@@ -9,6 +9,7 @@ import { detallesDe } from '../flujos/modelo';
 import { RepositorioTramites } from './repositorio';
 import {
   esResponsable,
+  esquemaDestinoExpediente,
   esquemaEjecutar,
   esquemaFiltrosBandeja,
   esquemaFirmar,
@@ -61,6 +62,19 @@ export class ServicioTramites {
     return { tipoDocumentalIds: ids };
   }
 
+  async destinoExpediente(flujoId: string) {
+    await this.exigirFlujo(flujoId);
+    return { carpetaId: await this.repo.destinoExpediente(flujoId) };
+  }
+
+  async asignarDestino(flujoId: string, cuerpo: unknown, actor: Actor, token: string) {
+    await this.exigirFlujo(flujoId);
+    const { carpetaId } = this.validar<{ carpetaId: string }>(cuerpo, esquemaDestinoExpediente);
+    await this.documentos.validarDestino(carpetaId, token);
+    await this.repo.asignarDestino(flujoId, carpetaId.toLowerCase(), autor(actor));
+    return { carpetaId: carpetaId.toLowerCase() };
+  }
+
   /** Flujos entre los que puede elegir quien envía a un flujo un documento de ese tipo. */
   async disponibles(tipoDocumentalId: unknown): Promise<FlujoDisponible[]> {
     if (typeof tipoDocumentalId !== 'string' || !esId(tipoDocumentalId)) {
@@ -78,10 +92,13 @@ export class ServicioTramites {
     const datos = this.validar<IniciarTramite>(cuerpo, esquemaIniciar);
     const flujo = await this.repo.flujoActivo(datos.flujoId);
     if (!flujo) throw noProcesable('Ese flujo no está activo o no tiene una versión publicada.');
+    const carpetaId = flujo.carpetaDestinoId;
+
     const inicial = await this.repo.estadoInicial(flujo.versionId);
     if (!inicial) throw noProcesable('El flujo no tiene un paso inicial: no se puede iniciar el trámite.');
 
     const radicado = await this.documentos.radicado(datos.radicadoId);
+    if (!carpetaId && radicado.guardarEnExpediente == null) throw noProcesable('Configura la carpeta de destino del flujo antes de usarlo.');
     if (!radicado.tipoDocumentalId || !(await this.repo.atiendeTipo(flujo.id, radicado.tipoDocumentalId))) {
       throw noProcesable('Ese flujo no atiende el tipo documental del radicado.');
     }
@@ -103,11 +120,8 @@ export class ServicioTramites {
         slaGlobal: flujo.sla,
       },
       autor(actor),
+      () => this.documentos.marcarEstado(radicado.id, 'EN_TRAMITE', { carpetaId, version: radicado.version, ...(radicado.guardarEnExpediente != null ? { nombreFlujo: flujo.nombre } : {}) }),
     );
-
-    // El estado del radicado es un dato de documentos; si el aviso falla, el trámite
-    // igual quedó abierto y se puede corregir desde la bandeja.
-    await this.avisar(() => this.documentos.marcarEstado(radicado.id, 'EN_TRAMITE'));
     return (await this.detalle(id, actor))!;
   }
 
@@ -145,6 +159,10 @@ export class ServicioTramites {
     if (tarea.tramiteEstado !== 'EN_CURSO') throw conflicto('El trámite ya está cerrado.');
     if (tarea.asignadaA && tarea.asignadaA !== actor.id) throw conflicto('Otra persona tomó esta tarea.');
 
+    if (tarea.estado !== 'TOMADA' || tarea.asignadaA !== actor.id) {
+      throw conflicto('Primero toma la tarea para ejecutar una acción.');
+    }
+
     const responsables = await this.repo.responsablesDe(tarea.pasoId);
     if (!(await this.esResponsableDe(actor, responsables)) && !actor.permisos.has('flujos:administrar')) {
       throw prohibido('Esta tarea está asignada a otra persona.');
@@ -163,9 +181,6 @@ export class ServicioTramites {
         'Revisa la definición del flujo o elige otra acción.',
       ]);
     }
-
-    // Tomarla implícitamente si aún está pendiente: el usuario ya decidió la acción.
-    if (tarea.estado === 'PENDIENTE') await this.repo.tomar(tareaId, autor(actor));
 
     const resultado = await this.repo.ejecutar(
       tareaId,
@@ -265,7 +280,7 @@ export class ServicioTramites {
     // La firma es personal: se muestra si quien consulta ya firmó esta tarea (HU-077).
     tarea.firmada = detalle.firmas.some((firma) => firma.tareaId === tarea.id && firma.firmanteId === actor.id);
     // Nadie ve las acciones de una tarea que otro ya tomó.
-    if (tarea.asignadaA && tarea.asignadaA !== actor.id) tarea.acciones = [];
+    if (tarea.estado !== 'TOMADA' || !tarea.esMia) tarea.acciones = [];
     if (!atiende && !administra) tarea.acciones = [];
     return detalle;
   }

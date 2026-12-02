@@ -99,18 +99,32 @@ def crear_docx(titulo, detalle=()):
 
 def crear_plantillas(api, admin):
     ruta = 'documentos/plantillas'
-    existentes = {fila['nombre'] for fila in api.request(ruta, admin)}
-    for tipo in ('Constancia de recepción', 'Acta de visita técnica', 'Oficio de respuesta', 'Informe de visita de dos páginas'):
+    existentes = {fila['nombre']: fila for fila in api.request(ruta, admin)}
+    tipos = {fila['nombre']: fila['id'] for fila in api.request('usuarios/tipos-documentales', admin)
+             if fila['estado'] == 'ACTIVO'}
+    plantillas = {
+        'Constancia de recepción': None,
+        'Acta de visita técnica': 'Acta',
+        'Oficio de respuesta': None,
+        'Informe de visita de dos páginas': 'Acta',
+    }
+    for tipo, tipo_documental in plantillas.items():
         nombre = f'Demo · {tipo}'
-        if nombre not in existentes:
+        plantilla = existentes.get(nombre)
+        if plantilla is None:
             detalle = [f'Punto {n:02}. Evidencia revisada durante la visita.' for n in range(1, 61)] if tipo.startswith('Informe') else []
-            api.request(ruta, admin, 'POST', crear_docx(nombre, detalle), {
+            plantilla = api.request(ruta, admin, 'POST', crear_docx(nombre, detalle), {
                 'Content-Type': DOCX,
                 'X-Nombre-Archivo': 'plantilla-demo.docx',
                 'X-Nombre-Plantilla': urllib.parse.quote(nombre),
                 'X-Origenes': 'INTERNO,EXTERNO',
             })
-        print(f'Plantilla disponible: {nombre}', flush=True)
+        tipo_id = tipos.get(tipo_documental)
+        vinculados = plantilla.get('tipoDocumentalIds', [])
+        if tipo_id and tipo_id not in vinculados:
+            api.request(f'{ruta}/{plantilla["id"]}/tipos-documentales', admin, 'PUT',
+                        {'tipoDocumentalIds': [*vinculados, tipo_id]})
+        print(f'Plantilla disponible en catálogo: {nombre}', flush=True)
 
 
 def crear_expediente(api, admin, area):

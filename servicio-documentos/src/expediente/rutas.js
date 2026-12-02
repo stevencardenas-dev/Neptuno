@@ -30,6 +30,11 @@ export function crearRutasExpediente(servicio) {
     res.json(await servicio.desactivarCarpeta(req.actor, req.params.id));
   });
 
+  r.get('/carpetas/:id/destino-flujo', requierePermiso('expediente:cargar', 'expediente:administrar'), async (req, res) => {
+    const { id } = await servicio.exigirCarpetaParaRadicar(req.actor, req.params.id);
+    res.json({ id });
+  });
+
   r.get('/carpetas/:id/accesos', requierePermiso('expediente:ver', 'expediente:administrar'), async (req, res) => {
     res.json(await servicio.listarAccesos(req.actor, req.params.id));
   });

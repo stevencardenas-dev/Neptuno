@@ -4,6 +4,9 @@ import { Link, useParams } from 'react-router-dom'
 import { Card, KV, Modal, Note, PageHead } from '../components/ui.jsx'
 import { usePeticion } from '../api/usePeticion.js'
 import { listarAreas, listarTiposDocumentales } from '../api/catalogos.js'
+import { arbolExpediente } from '../api/documentos.js'
+import { indexarCarpetas } from '../util/expediente.js'
+import { useSesion } from '../sesion/SesionProvider.jsx'
 import { listarRoles } from '../api/roles.js'
 import { listarUsuarios } from '../api/usuarios.js'
 import {
@@ -12,6 +15,8 @@ import {
   asignarResponsable,
   crearVersionFlujo,
   asignarTiposDeFlujo,
+  asignarDestinoExpedienteDeFlujo,
+  destinoExpedienteDeFlujo,
   configurarOperacionPaso,
   configurarSlaGlobal,
   desactivarFlujo,
@@ -792,6 +797,55 @@ function TiposDocumentalesFlujo({ flujoId }) {
   )
 }
 
+function DestinoExpedienteFlujo({ flujoId }) {
+  const { puede } = useSesion()
+  const puedeConfigurar = puede('expediente:administrar') || (puede('expediente:ver') && puede('expediente:cargar'))
+  const destino = usePeticion(() => destinoExpedienteDeFlujo(flujoId), [flujoId])
+  const expediente = usePeticion(() => puedeConfigurar ? arbolExpediente() : Promise.resolve([]), [puedeConfigurar])
+  const [seleccion, setSeleccion] = useState(null)
+  const [guardando, setGuardando] = useState(false)
+  const [error, setError] = useState('')
+  const valor = seleccion ?? destino.datos?.carpetaId ?? ''
+  const carpetas = [...indexarCarpetas(expediente.datos ?? []).values()].filter(
+    ({ nivel }) => nivel === 'CARGAR' || nivel === 'ADMINISTRAR',
+  )
+
+  async function guardar() {
+    setGuardando(true)
+    setError('')
+    try {
+      await asignarDestinoExpedienteDeFlujo(flujoId, valor)
+      destino.recargar()
+    } catch (fallo) {
+      setError(fallo.message)
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  return (
+    <Card title="Destino de radicados anteriores" sub="Solo para registros creados antes del archivo automático por área, flujo y código." icono={<IconFlujo size={17} />}>
+      {puedeConfigurar ? (
+        <div className="field">
+          <label htmlFor="carpeta-destino-flujo">Carpeta de destino</label>
+          <select id="carpeta-destino-flujo" value={valor} disabled={guardando || destino.cargando || expediente.cargando} onChange={(e) => setSeleccion(e.target.value)}>
+            <option value="">Selecciona la carpeta…</option>
+            {valor && !carpetas.some(({ id }) => id === valor) ? <option value={valor}>Carpeta configurada</option> : null}
+            {carpetas.map(({ id, ruta }) => <option value={id} key={id}>{ruta}</option>)}
+          </select>
+          <button className="btn secondary sm" type="button" onClick={guardar}
+            disabled={guardando || destino.cargando || Boolean(destino.error) || !valor || valor === destino.datos?.carpetaId}>
+            {guardando ? 'Guardando…' : 'Guardar destino'}
+          </button>
+        </div>
+      ) : (
+        <p className="hint">{destino.datos?.carpetaId ? 'Carpeta configurada.' : 'El destino se configura con permiso de carga en el expediente.'}</p>
+      )}
+      {error || destino.error || expediente.error ? <p className="error-message">{error || destino.error || expediente.error}</p> : null}
+    </Card>
+  )
+}
+
 export default function DisenadorFlujo() {
   const { id } = useParams()
   const [grafo, setGrafo] = useState(null)
@@ -1101,6 +1155,7 @@ export default function DisenadorFlujo() {
 
       <div className="mt-16">
         <TiposDocumentalesFlujo flujoId={id} />
+        <DestinoExpedienteFlujo key={id} flujoId={id} />
       </div>
 
       {versiones.length ? (

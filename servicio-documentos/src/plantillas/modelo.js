@@ -5,7 +5,7 @@ import { extensionDe, nombreLimpio, TAMANIO_MAXIMO } from '../anexos/modelo.js';
 /** Campos del radicado que pueden precargar una variable (HU-037). */
 export const CAMPOS_RADICADO = [
   'codigo', 'origen', 'clase', 'asunto', 'remitente', 'destinatario', 'fechaDocumento',
-  'folios', 'comentarios', 'tipoDocumentalId', 'areaId', 'entidadId', 'radicadoEn',
+  'folios', 'nit', 'comentarios', 'tipoDocumentalId', 'areaId', 'entidadId', 'radicadoEn',
 ];
 
 const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -41,6 +41,10 @@ export const esquemaOrigenes = z
       .max(2),
   })
   .strict();
+
+export const esquemaTiposDocumentales = z.object({
+  tipoDocumentalIds: z.array(z.string().uuid('El tipo documental no es válido.')).max(100),
+}).strict();
 
 export const esquemaGenerar = z
   .object({

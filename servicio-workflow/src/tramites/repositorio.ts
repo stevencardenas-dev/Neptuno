@@ -25,6 +25,7 @@ interface FilaFlujo extends RowDataPacket {
   nombre: string;
   versionId: string;
   sla: number | null;
+  carpetaDestinoId: string | null;
 }
 
 interface FilaPaso extends RowDataPacket {
@@ -160,10 +161,32 @@ export class RepositorioTramites {
     });
   }
 
+  async destinoExpediente(flujoId: string): Promise<string | null> {
+    const [[fila]] = await this.pool.query<RowDataPacket[]>(
+      'select bin_to_uuid(carpeta_destino_id) as carpetaId from flujo where id = uuid_to_bin(?)',
+      [flujoId],
+    );
+    return fila?.['carpetaId'] ?? null;
+  }
+
+  async asignarDestino(flujoId: string, carpetaId: string, actor: Autor): Promise<void> {
+    await enTransaccion(this.pool, async (cx) => {
+      await cx.query('update flujo set carpeta_destino_id = uuid_to_bin(?) where id = uuid_to_bin(?)', [carpetaId, flujoId]);
+      await registrarEvento(cx, {
+        tipo: 'flujo.destino-expediente-actualizado',
+        entidad: 'flujo',
+        entidadId: flujoId,
+        actor,
+        detalle: { flujoId, carpetaId },
+      });
+    });
+  }
+
   /** Flujos activos, con versión publicada, que atienden ese tipo documental. */
   async disponibles(tipoDocumentalId: string): Promise<FlujoDisponible[]> {
     const [filas] = await this.pool.query<(RowDataPacket & FlujoDisponible)[]>(
-      `select bin_to_uuid(f.id) as id, f.nombre, f.descripcion, bin_to_uuid(f.version_activa_id) as versionId
+      `select bin_to_uuid(f.id) as id, f.nombre, f.descripcion, bin_to_uuid(f.version_activa_id) as versionId,
+              bin_to_uuid(f.carpeta_destino_id) as carpetaDestinoId
          from flujo f
          join flujo_tipo_documental t on t.flujo_id = f.id
          join flujo_version fv on fv.id = f.version_activa_id
@@ -187,7 +210,7 @@ export class RepositorioTramites {
   async flujoActivo(flujoId: string): Promise<FilaFlujo | null> {
     const [filas] = await this.pool.query<FilaFlujo[]>(
       `select bin_to_uuid(f.id) as id, f.nombre, bin_to_uuid(f.version_activa_id) as versionId,
-              fv.sla_global_minutos as sla
+              fv.sla_global_minutos as sla, bin_to_uuid(f.carpeta_destino_id) as carpetaDestinoId
          from flujo f
          join flujo_version fv on fv.id = f.version_activa_id
         where f.id = uuid_to_bin(?) and f.estado = 'ACTIVO' and fv.estado = 'PUBLICADA'`,
@@ -220,6 +243,7 @@ export class RepositorioTramites {
       slaGlobal: number | null;
     },
     actor: Autor,
+    archivar: () => Promise<void>,
   ): Promise<string> {
     const id = randomUUID();
     const ahora = new Date();
@@ -263,6 +287,7 @@ export class RepositorioTramites {
           paso: datos.estadoInicial.id,
         },
       });
+      await archivar();
     });
     return id;
   }
@@ -649,6 +674,9 @@ export class RepositorioTramites {
       }
       if (tarea.estado === 'TOMADA' && tarea.asignadaA !== actor.id) {
         throw conflicto('Otra persona tomó esta tarea.');
+      }
+      if (tarea.estado !== 'TOMADA' || tarea.asignadaA !== actor.id) {
+        throw conflicto('Primero toma la tarea para ejecutar una acción.');
       }
       const tramite = await this.bloquearTramite(cx, tarea.tramiteId);
       if (tramite.estado !== 'EN_CURSO') throw conflicto('El trámite ya está cerrado.');

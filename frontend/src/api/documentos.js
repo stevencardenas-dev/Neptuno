@@ -9,6 +9,10 @@ import { BASE_DOCUMENTOS, descargar, peticion } from './cliente.js'
  */
 
 /** HU-023: listado paginado. Los filtros vacíos se descartan en el cliente HTTP. */
+export function listarSubtipos(tipoId) {
+  return peticion(`/radicados/subtipos/${tipoId}`, { base: BASE_DOCUMENTOS })
+}
+
 export function listarRadicados(filtros = {}) {
   return peticion('/radicados', { parametros: filtros, base: BASE_DOCUMENTOS })
 }
@@ -170,6 +174,10 @@ export function obtenerPlantilla(id) {
   return peticion(`/plantillas/${id}`, { base: BASE_DOCUMENTOS })
 }
 
+export function descargarPreviaPlantilla(id, datos) {
+  return descargar(`/plantillas/${id}/vista-previa/pdf`, { base: BASE_DOCUMENTOS, metodo: 'POST', cuerpo: { datos } })
+}
+
 export function previsualizarPlantilla(id, datos) {
   return peticion(`/plantillas/${id}/vista-previa`, { metodo: 'POST', cuerpo: { datos }, base: BASE_DOCUMENTOS })
 }
@@ -197,6 +205,10 @@ export function reemplazarVariablesDePlantilla(id, variables) {
 }
 
 /** HU-036: orígenes Interno / Externo con los que se puede usar. */
+export function reemplazarTiposDePlantilla(id, tipoDocumentalIds) {
+  return peticion(`/plantillas/${id}/tipos-documentales`, { metodo: 'PUT', cuerpo: { tipoDocumentalIds }, base: BASE_DOCUMENTOS })
+}
+
 export function reemplazarOrigenesDePlantilla(id, origenes) {
   return peticion(`/plantillas/${id}/origenes`, { metodo: 'PUT', cuerpo: { origenes }, base: BASE_DOCUMENTOS })
 }

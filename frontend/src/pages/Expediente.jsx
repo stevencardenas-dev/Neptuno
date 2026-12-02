@@ -31,13 +31,6 @@ import { IconArchivo, IconCarpeta, IconInfo, IconMas } from '../components/Icons
 
 const NOMBRE_NIVEL = { VER: 'Consultar', CARGAR: 'Cargar', ADMINISTRAR: 'Administrar' }
 
-/** Cada sección del expediente en su pestaña: el árbol, el contenido y los accesos. */
-const SECCIONES = [
-  { valor: 'arbol', etiqueta: 'Árbol y resumen' },
-  { valor: 'contenido', etiqueta: 'Contenido' },
-  { valor: 'accesos', etiqueta: 'Accesos' },
-]
-
 /** HU-033: los accesos vigentes de la carpeta, sin tener que abrir el diálogo. */
 function TabAccesos({ carpeta, administra, roles, areas, onEditar }) {
   const consulta = usePeticion(() => accesosDeCarpeta(carpeta.id), [carpeta.id])
@@ -357,8 +350,8 @@ export default function Expediente() {
   const [seleccionada, setSeleccionada] = useState(() => parametros.get('carpeta') ?? '')
   const [modal, setModal] = useState(null)
   const [aviso, setAviso] = useState(null)
-  const [seccion, setSeccion] = useState('arbol')
 
+  const [vista, setVista] = useState('Carpetas')
   const raices = arbol.datos ?? []
   const indice = useMemo(() => indexarCarpetas(raices), [raices])
   const carpeta = indice.get(seleccionada) ?? raices[0] ?? null
@@ -380,7 +373,7 @@ export default function Expediente() {
     <>
       <PageHead
         title="Expediente"
-        sub="Carpetas por área, subcarpetas temáticas y documentos No radicables. El árbol solo muestra lo que tu rol puede ver."
+        sub={carpeta?.ruta ?? "Archivo por área"}
         actions={[
           administra ? (
             <button key="n" className="btn" type="button" onClick={() => setModal({ tipo: 'carpeta' })}>
@@ -400,22 +393,10 @@ export default function Expediente() {
         </div>
       ) : null}
 
-      <nav className="tabs mt-16" role="tablist" aria-label="Secciones del expediente">
-        {SECCIONES.map(({ valor, etiqueta }) => (
-          <button
-            key={valor}
-            type="button"
-            role="tab"
-            aria-selected={seccion === valor}
-            onClick={() => setSeccion(valor)}
-          >
-            {etiqueta}
-          </button>
-        ))}
+      <nav className="expediente-vistas" aria-label="Vistas del expediente">
+        {['Carpetas', 'Radicados', 'Documentos', 'Accesos'].map((nombre) => <button key={nombre} aria-pressed={vista === nombre} className={vista === nombre ? 'btn' : 'btn secondary'} onClick={() => setVista(nombre)}>{nombre}</button>)}
       </nav>
-
-      {seccion === 'arbol' ? (
-      <div className="grid expediente-cabecera mt-16">
+      {vista === 'Carpetas' && <div className="grid expediente-cabecera mt-16">
         <Card title="Árbol del expediente" icono={<IconCarpeta size={17} />} className="expediente-arbol" tight>
           {arbol.cargando ? <div className="empty">Cargando las carpetas…</div> : null}
           {!arbol.cargando && !raices.length ? (
@@ -480,12 +461,11 @@ export default function Expediente() {
         ) : (
           <Card><div className="empty">Elige una carpeta del árbol para ver su contenido.</div></Card>
         )}
-      </div>
-      ) : null}
+      </div>}
 
-      {seccion === 'contenido' && carpeta ? (
-        <div className="stack mt-16">
-          <Card title="Radicados archivados" tight>
+      {carpeta && ['Radicados', 'Documentos'].includes(vista) ? (
+        <div className="stack mt-16"><strong>{carpeta.ruta}</strong>
+          {vista === 'Radicados' ? <Card title="Radicados archivados" tight>
             {carpeta.radicados.length ? (
               <TablaPaginada key={carpeta.id} filas={carpeta.radicados} etiqueta="radicados de la carpeta">
                 {(filas) => (
@@ -506,9 +486,7 @@ export default function Expediente() {
                 )}
               </TablaPaginada>
             ) : <div className="empty">Ningún radicado se ha archivado aquí.</div>}
-          </Card>
-
-          <Card title="Documentos No radicables" icono={<IconArchivo size={17} />} tight>
+          </Card> : <Card title="Documentos No radicables" icono={<IconArchivo size={17} />} tight>
             {carpeta.documentos.length ? (
               <TablaPaginada key={carpeta.id} filas={carpeta.documentos} etiqueta="documentos de la carpeta">
                 {(filas) => (
@@ -532,32 +510,19 @@ export default function Expediente() {
                 )}
               </TablaPaginada>
             ) : <div className="empty">Todavía no hay documentos en esta carpeta.</div>}
-          </Card>
+          </Card>}
         </div>
       ) : null}
 
-      {seccion === 'accesos' ? (
+
+
+      {vista === 'Accesos' && carpeta ? (
         <div className="mt-16">
-          {carpeta ? (
-            <TabAccesos
-              carpeta={carpeta}
-              administra={administra}
-              roles={roles.datos ?? []}
-              areas={areas.datos ?? []}
-              onEditar={() => setModal({ tipo: 'accesos' })}
-            />
-          ) : (
-            <Card><div className="empty">Elige una carpeta del árbol para ver sus accesos.</div></Card>
-          )}
+          <TabAccesos carpeta={carpeta} administra={administra}
+            roles={roles.datos ?? []} areas={areas.datos ?? []}
+            onEditar={() => setModal({ tipo: 'accesos' })} />
         </div>
       ) : null}
-
-      <div className="mt-16">
-        <Note icono={<IconInfo size={17} />}>
-          Para archivar un radicado, elige la carpeta al crearlo o editarlo en Radicación.
-          Los documentos No radicables se cargan directamente desde Expediente.
-        </Note>
-      </div>
 
       {modal?.tipo === 'carpeta' ? (
         <ModalCarpeta

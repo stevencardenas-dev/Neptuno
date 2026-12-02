@@ -47,7 +47,7 @@ export function crearApp({ config, repo, repoAnexos, repoExpediente, repoPlantil
   if (expediente) api.use('/expediente', crearRutasExpediente(expediente));
   if (servicioAnexos) api.use(crearRutasAnexos(servicioAnexos, expediente));
   if (repoPlantillas && servicioAnexos) {
-    api.use(crearRutasPlantillas(crearServicioPlantillas({ repo: repoPlantillas, anexos: servicioAnexos, almacen })));
+    api.use(crearRutasPlantillas(crearServicioPlantillas({ repo: repoPlantillas, anexos: servicioAnexos, almacen, catalogos })));
   }
   if (repoCopias) {
     api.use(crearRutasCopias(crearServicioCopias({ repo: repoCopias, catalogos })));

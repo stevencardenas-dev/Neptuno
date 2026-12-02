@@ -8,9 +8,8 @@ import JSZip from 'jszip';
  * marcador en varios fragmentos (`{{`, `asunto`, `}}` en runs distintos), así que además
  * del reemplazo directo se contempla el marcador partido por etiquetas.
  *
- * El PDF se compone con el texto del documento renderizado, sin conservar el formato
- * gráfico. Es suficiente para anexarlo al radicado sin depender de un conversor externo;
- * la limitación queda documentada en la hoja de ruta.
+ * Los PDF de plantillas se convierten con LibreOffice desde el DOCX renderizado.
+ * La extracción de texto se usa para la consulta paginada en pantalla.
  */
 
 const XML_ARCHIVOS = /^word\/(document|header\d*|footer\d*)\.xml$/;
@@ -106,79 +105,11 @@ function lineasDe(texto, ancho = 92) {
 }
 
 export function paginasDeTexto(texto) {
-  const porPagina = 56;
+  const porPagina = 48;
   const lineas = lineasDe(texto);
   const paginas = [];
   for (let i = 0; i < Math.max(1, lineas.length); i += porPagina) {
     paginas.push(lineas.slice(i, i + porPagina));
   }
   return paginas;
-}
-
-/** Escapa el texto para una cadena literal PDF. */
-function cadenaPdf(texto) {
-  return String(texto)
-    .replace(/\\/g, '\\\\')
-    .replace(/\(/g, '\\(')
-    .replace(/\)/g, '\\)')
-    .replace(/[^\x00-\xFF]/g, '?');
-}
-
-/**
- * PDF 1.4 mínimo con una fuente Helvetica y el texto en páginas de carta. No usa
- * compresión: el contenido se puede leer en el archivo y no hace falta una dependencia.
- */
-export function crearPdf(texto, titulo = 'Documento') {
-  const ancho = 595;
-  const alto = 842;
-  const margen = 50;
-  const paginas = paginasDeTexto(texto);
-
-  const objetos = [];
-  const paginaIds = [];
-  // 1 catálogo, 2 páginas, 3 fuente, 4 información; los pares contenido/página siguen.
-  let siguiente = 5;
-  for (const pagina of paginas) {
-    const contenidoId = siguiente++;
-    const paginaId = siguiente++;
-    paginaIds.push(paginaId);
-    const cuerpo = [
-      'BT',
-      '/F1 11 Tf',
-      `${margen} ${alto - margen} Td`,
-      '14 TL',
-      ...pagina.flatMap((linea) => [`(${cadenaPdf(linea)}) Tj`, 'T*']),
-      'ET',
-    ].join('\n');
-    objetos.push({ id: contenidoId, cuerpo: `<< /Length ${Buffer.byteLength(cuerpo, 'latin1')} >>\nstream\n${cuerpo}\nendstream` });
-    objetos.push({
-      id: paginaId,
-      cuerpo: `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${ancho} ${alto}] ` +
-        `/Resources << /Font << /F1 3 0 R >> >> /Contents ${contenidoId} 0 R >>`,
-    });
-  }
-
-  objetos.push(
-    { id: 1, cuerpo: '<< /Type /Catalog /Pages 2 0 R >>' },
-    { id: 2, cuerpo: `<< /Type /Pages /Kids [${paginaIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${paginaIds.length} >>` },
-    { id: 3, cuerpo: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>' },
-    { id: 4, cuerpo: `<< /Title (${cadenaPdf(titulo)}) /Producer (Neptuno ms-document-management) >>` },
-  );
-  objetos.sort((a, b) => a.id - b.id);
-
-  let pdf = '%PDF-1.4\n';
-  const offsets = [];
-  for (const objeto of objetos) {
-    offsets[objeto.id] = Buffer.byteLength(pdf, 'latin1');
-    pdf += `${objeto.id} 0 obj\n${objeto.cuerpo}\nendobj\n`;
-  }
-  const inicioXref = Buffer.byteLength(pdf, 'latin1');
-  const total = Math.max(...objetos.map((objeto) => objeto.id)) + 1;
-  pdf += `xref\n0 ${total}\n`;
-  pdf += '0000000000 65535 f \n';
-  for (let id = 1; id < total; id += 1) {
-    pdf += `${String(offsets[id] ?? 0).padStart(10, '0')} 00000 n \n`;
-  }
-  pdf += `trailer\n<< /Size ${total} /Root 1 0 R /Info 4 0 R >>\nstartxref\n${inicioXref}\n%%EOF\n`;
-  return Buffer.from(pdf, 'latin1');
 }

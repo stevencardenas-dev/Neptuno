@@ -130,7 +130,7 @@ test('la bandeja pasa los filtros validados al repositorio', async () => {
 });
 
 test('un paso con firma obligatoria no avanza sin firmar', async () => {
-  const { servicio, llamadas } = escenario({ firma: null });
+  const { servicio, llamadas } = escenario({ firma: null, tareaDatos: { estado: 'TOMADA', asignadaA: USUARIO } });
   assert.equal(await estado(servicio.ejecutar(TAREA, { accion: 'APROBAR' }, actor as any)), 422);
   assert.equal(llamadas.ejecutar, 0);
 });
@@ -150,7 +150,7 @@ test('la firma sella el trámite y con ella puesta la acción avanza', async () 
   assert.match(firma.hashDocumento, /^[a-f0-9]{64}$/);
   assert.equal(firma.ipOrigen, '10.0.0.1');
 
-  const conFirma = escenario({ firma: { id: uuid(41), tareaId: TAREA, firmanteId: USUARIO } });
+  const conFirma = escenario({ firma: { id: uuid(41), tareaId: TAREA, firmanteId: USUARIO }, tareaDatos: { estado: 'TOMADA', asignadaA: USUARIO } });
   assert.equal(await estado(conFirma.servicio.ejecutar(TAREA, { accion: 'APROBAR' }, actor as any)), 200);
   assert.equal(conFirma.llamadas.ejecutar, 1);
 });
@@ -171,4 +171,20 @@ test('no se libera una tarea que tomó otra persona', async () => {
   const { servicio, llamadas } = escenario({ tareaDatos: { estado: 'TOMADA', asignadaA: uuid(99) } });
   assert.equal(await estado(servicio.liberar(TAREA, actor as any)), 409);
   assert.equal(llamadas.liberar, 0);
+});
+
+
+test('ninguna acción se ejecuta sin tomar antes la tarea, incluso en supervisión', async () => {
+  for (const accion of ['APROBAR', 'ENVIAR', 'DEVOLVER', 'CANCELAR']) {
+    const { servicio, llamadas } = escenario({ requires: false });
+    const supervisor = { ...actor, permisos: new Set(['flujo:aprobar', 'flujo:rechazar', 'flujos:administrar']) };
+    assert.equal(await estado(servicio.ejecutar(TAREA, { accion, observacion: 'Motivo de prueba' }, supervisor as any)), 409);
+    assert.equal(llamadas.ejecutar, 0);
+  }
+});
+
+test('el detalle oculta las acciones mientras la tarea está pendiente', async () => {
+  const { servicio } = escenario();
+  const resultado = await servicio.detalle(TRAMITE, actor as any);
+  assert.deepEqual(resultado?.tareaAbierta?.acciones, []);
 });
