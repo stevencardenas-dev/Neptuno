@@ -5,7 +5,7 @@ import { usePeticion } from '../api/usePeticion.js'
 import { guardarArchivo, tamanoLegible } from '../util/archivos.js'
 import { formatearFecha } from '../util/formato.js'
 
-export function ListaArchivos({ consulta, descargar, onEliminar, mensajeVacio = 'No hay archivos adjuntos.' }) {
+export function ListaArchivos({ consulta, descargar, onEliminar, mostrarProcedencia = false, mensajeVacio = 'No hay archivos adjuntos.' }) {
   const [descargando, setDescargando] = useState(null)
   const [error, setError] = useState('')
   const archivos = consulta.datos ?? []
@@ -34,14 +34,16 @@ export function ListaArchivos({ consulta, descargar, onEliminar, mensajeVacio = 
               <span style={{ overflowWrap: 'anywhere' }}>
                 {archivo.nombreOriginal}
                 <small className="muted" style={{ display: 'block' }}>
-                  {tamanoLegible(archivo.tamanoBytes)} · {formatearFecha(archivo.cargadoEn)}
+                  {tamanoLegible(archivo.tamanoBytes)} · {mostrarProcedencia ? archivo.procedencia : formatearFecha(archivo.cargadoEn)}
                 </small>
               </span>
-              <button className="btn ghost sm" type="button" aria-label={`Descargar ${archivo.nombreOriginal}`}
-                disabled={descargando !== null} onClick={() => guardar(archivo)}>
-                <IconDescargar size={15} />
-                {descargando === archivo.id ? 'Descargando…' : 'Descargar'}
-              </button>
+              {descargar ? (
+                <button className="btn ghost sm" type="button" aria-label={`Descargar ${archivo.nombreOriginal}`}
+                  disabled={descargando !== null} onClick={() => guardar(archivo)}>
+                  <IconDescargar size={15} />
+                  {descargando === archivo.id ? 'Descargando…' : 'Descargar'}
+                </button>
+              ) : null}
               {onEliminar ? (
                 <button className="btn ghost sm" type="button" aria-label={`Eliminar ${archivo.nombreOriginal}`}
                   title="Eliminar el anexo" onClick={() => onEliminar(archivo)}>

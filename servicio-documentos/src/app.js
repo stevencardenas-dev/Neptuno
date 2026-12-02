@@ -38,7 +38,8 @@ export function crearApp({ config, repo, repoAnexos, repoExpediente, repoPlantil
 
   // Las rutas internas se montan antes que la API con JWT: no usan token de usuario.
   if (config.claveServicios) {
-    app.use('/api/documentos/interno', exigirClaveServicios(config.claveServicios), crearRutasInternas(servicio, repoAnexos));
+    app.use('/api/documentos/interno', exigirClaveServicios(config.claveServicios),
+      crearRutasInternas(servicio, repoAnexos, servicioAnexos));
   }
 
   const api = express.Router();

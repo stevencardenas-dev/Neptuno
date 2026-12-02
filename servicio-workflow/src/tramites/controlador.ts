@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Ip, Param, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, Ip, Param, Post, Put, Query, StreamableFile, UseGuards } from '@nestjs/common';
 import { Actor, ActorActual, AutenticacionGuard, RequierePermiso, TokenActual } from '../autenticacion';
 import { ServicioTramites } from './servicio';
 
@@ -87,6 +87,14 @@ export class TramitesControlador {
   @RequierePermiso('flujo:aprobar')
   tomar(@Param('id') id: string, @ActorActual() actor: Actor) {
     return this.servicio.tomar(id, actor);
+  }
+
+  @Get('tareas/:id/anexos/:anexoId/descarga')
+  @RequierePermiso('flujo:aprobar')
+  @Header('Cache-Control', 'no-store')
+  async descargarAnexo(@Param('id') id: string, @Param('anexoId') anexoId: string, @ActorActual() actor: Actor) {
+    const { flujo, tipo, disposicion, tamano } = await this.servicio.descargarAnexo(id, anexoId, actor);
+    return new StreamableFile(flujo, { type: tipo, disposition: disposicion, length: tamano });
   }
 
   /** HU-070: liberar la tarea para que otro responsable la tome. */

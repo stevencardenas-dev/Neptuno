@@ -153,6 +153,20 @@ export class ServicioTramites {
     return (await this.detalle(tarea.tramiteId, actor))!;
   }
 
+  async descargarAnexo(tareaId: string, anexoId: string, actor: Actor) {
+    if (!esId(anexoId)) throw noEncontrado('El anexo no existe.');
+    const tarea = esId(tareaId) ? await this.repo.tarea(tareaId) : null;
+    if (!tarea) throw noEncontrado('La tarea no existe.');
+    if (tarea.tramiteEstado !== 'EN_CURSO' || tarea.estado !== 'TOMADA' || tarea.asignadaA !== actor.id) {
+      throw prohibido('Solo la persona que tiene tomada la tarea puede descargar sus anexos.');
+    }
+    const responsables = await this.repo.responsablesDe(tarea.pasoId);
+    if (!(await this.esResponsableDe(actor, responsables)) && !actor.permisos.has('flujos:administrar')) {
+      throw prohibido('Esta tarea está asignada a otra persona.');
+    }
+    return this.documentos.descargarAnexo(tarea.radicadoId, anexoId);
+  }
+
   /** HU-066…HU-068: aprobar, enviar, devolver o cancelar. */
   async ejecutar(tareaId: string, cuerpo: unknown, actor: Actor): Promise<TramiteDetalle> {
     const { accion, observacion } = this.validar<EjecutarTarea>(cuerpo, esquemaEjecutar);

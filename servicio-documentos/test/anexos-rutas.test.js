@@ -10,12 +10,14 @@ import { crearRepositorioMemoria } from '../src/radicados/repositorio-memoria.js
 // (permiso, motivo, cabeceras) pasaría desapercibido.
 
 const SECRETO = 'secreto-de-pruebas-con-mas-de-32-caracteres';
+const CLAVE_SERVICIOS = 'clave-entre-servicios-de-pruebas';
 const EMISOR = 'neptuno-ms-auth-catalogs';
 const USUARIO = '55555555-5555-4555-8555-555555555555';
 const OTRO_USUARIO = '55555555-5555-4555-8555-555555555556';
 const ANEXO = '66666666-6666-4666-8666-666666666666';
 const ANEXO_AJENO = '66666666-6666-4666-8666-666666666667';
 const ARCHIVO_EXPEDIENTE = '66666666-6666-4666-8666-666666666668';
+const ANEXO_ELIMINADO = '66666666-6666-4666-8666-666666666669';
 const RADICADO = '77777777-7777-4777-8777-777777777777';
 const OTRO_RADICADO = '77777777-7777-4777-8777-777777777778';
 const COPIA = '88888888-8888-4888-8888-888888888888';
@@ -44,12 +46,13 @@ describe('rutas HTTP de anexos', () => {
       { ...metadatos, id: ANEXO_AJENO, radicadoId: OTRO_RADICADO, nombreOriginal: 'recibo.pdf', objetoClave: 'radicados/2/recibo.pdf' },
       { ...metadatos, id: ARCHIVO_EXPEDIENTE, documentoExpedienteId: DOCUMENTO,
         nombreOriginal: 'Informe — revisión.pdf', objetoClave: 'expediente/informe.pdf' },
+      { ...metadatos, id: ANEXO_ELIMINADO, radicadoId: RADICADO, eliminadoEn: new Date() },
     ];
     const repoAnexos = {
       async obtener(id) { return anexos.find((anexo) => anexo.id === id) ?? null; },
       async radicadoExiste(id) { return id === RADICADO ? 'ANULADO' : null; },
       async documentoExpedienteExiste(id) { return id === DOCUMENTO; },
-      async listar(id) { return anexos.filter((anexo) => anexo.radicadoId === id); },
+      async listar(id) { return anexos.filter((anexo) => anexo.radicadoId === id && !anexo.eliminadoEn); },
       async listarDeDocumento(id) { return anexos.filter((anexo) => anexo.documentoExpedienteId === id); },
       async eliminar(id, motivo, actor) {
         eliminados.push({ id, motivo, actor: actor.id });
@@ -63,7 +66,7 @@ describe('rutas HTTP de anexos', () => {
       },
     };
     const app = crearApp({
-      config: { jwt: { secreto: SECRETO, emisor: EMISOR } },
+      config: { claveServicios: CLAVE_SERVICIOS, jwt: { secreto: SECRETO, emisor: EMISOR } },
       repo: crearRepositorioMemoria(),
       catalogos: {},
       repoAnexos,
@@ -106,6 +109,23 @@ describe('rutas HTTP de anexos', () => {
   it('HU-028: sin permiso de consulta responde 403', async () => {
     const res = await llamar('GET', `/anexos/${ANEXO}/descarga`, { permisos: [] });
     assert.equal(res.estado, 403);
+  });
+
+  it('entrega a workflow únicamente anexos vigentes del radicado solicitado', async () => {
+    const url = (id) => `${base}/interno/radicados/${RADICADO}/anexos/${id}/descarga`;
+    const headers = { 'X-Servicio-Clave': CLAVE_SERVICIOS };
+    const antes = aperturas.length;
+    assert.equal((await fetch(url(ANEXO))).status, 403);
+    for (const id of [ANEXO_AJENO, ARCHIVO_EXPEDIENTE, ANEXO_ELIMINADO]) {
+      assert.equal((await fetch(url(id), { headers })).status, 404);
+    }
+    assert.equal(aperturas.length, antes);
+
+    const respuesta = await fetch(url(ANEXO), { headers });
+    assert.equal(respuesta.status, 200);
+    assert.match(respuesta.headers.get('content-disposition'), /factura\.pdf/);
+    assert.equal(respuesta.headers.get('content-type'), 'application/pdf');
+    assert.deepEqual(Buffer.from(await respuesta.arrayBuffer()), CONTENIDO);
   });
 
   it('HU-029: el borrado exige motivo y permiso, y lo deja registrado', async () => {

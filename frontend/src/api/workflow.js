@@ -1,4 +1,4 @@
-import { BASE_WORKFLOW, peticion } from './cliente.js'
+import { BASE_WORKFLOW, descargar, peticion } from './cliente.js'
 
 /**
  * Diseñador de flujos de trabajo (ms-workflow-bpm).
@@ -171,6 +171,10 @@ export function consultarTramite(id) {
 /** HU-070: tomar la tarea en exclusiva. */
 export function tomarTarea(id) {
   return peticion(`/tareas/${id}/tomar`, { metodo: 'POST', base: BASE_WORKFLOW })
+}
+
+export function descargarAnexoDeTarea(tareaId, anexoId) {
+  return descargar(`/tareas/${tareaId}/anexos/${anexoId}/descarga`, { base: BASE_WORKFLOW })
 }
 
 /** HU-066…HU-068: aprobar, enviar, devolver o cancelar. */

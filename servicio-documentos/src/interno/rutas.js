@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { enviarArchivo } from '../anexos/rutas.js';
 import { noEncontrado, reglaInvalida } from '../errores.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -11,7 +12,7 @@ const ESTADOS = ['EN_TRAMITE', 'FINALIZADO', 'RADICADO', 'ANULADO'];
  * Se autentica con `X-Servicio-Clave`, no con el token del usuario: quien actúa es el
  * flujo, no la persona que en ese momento tiene la tarea.
  */
-export function crearRutasInternas(servicio, repoAnexos = null) {
+export function crearRutasInternas(servicio, repoAnexos = null, servicioAnexos = null) {
   const r = Router();
 
   r.get('/radicados/:id', async (req, res) => {
@@ -40,6 +41,19 @@ export function crearRutasInternas(servicio, repoAnexos = null) {
       res.json(anexos.map(({ id, nombreOriginal, extension, tipoMime, tamanoBytes, procedencia, cargadoEn }) => ({
         id, nombreOriginal, extension, tipoMime, tamanoBytes, procedencia, cargadoEn,
       })));
+    });
+  }
+
+  if (servicioAnexos) {
+    r.get('/radicados/:id/anexos/:anexoId/descarga', async (req, res) => {
+      const { id, anexoId } = req.params;
+      if (!UUID.test(id) || !UUID.test(anexoId)) throw noEncontrado('El anexo no existe.');
+      const { anexo, flujo } = await servicioAnexos.descargar(anexoId, (archivo) => {
+        if (archivo.documentoExpedienteId || archivo.radicadoId?.toLowerCase() !== id.toLowerCase()) {
+          throw noEncontrado('El anexo no pertenece a este radicado.');
+        }
+      });
+      enviarArchivo(flujo, anexo, res);
     });
   }
 

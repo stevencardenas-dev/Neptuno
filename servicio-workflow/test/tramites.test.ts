@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
+import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import { Reflector } from '@nestjs/core';
 import { AutenticacionGuard, PERMISO } from '../src/autenticacion';
@@ -135,6 +136,7 @@ function escenario(opciones: { radicado?: Partial<ResumenRadicado>; atiende?: st
     async anexos() {
       return [];
     },
+    async descargarAnexo() { throw new Error('Descarga inesperada'); },
     async validarDestino() {},
     async marcarEstado(_id, estado, archivo) {
       if (opciones.falloArchivo) throw new Error('documentos no responde');
@@ -231,6 +233,51 @@ test('POST /tramites declara los dos permisos alternativos', () => {
   const reflector = new Reflector();
   assert.deepEqual(reflector.get(PERMISO, TramitesControlador.prototype.iniciar), ['radicados:crear', 'flujo:iniciar']);
   assert.deepEqual(reflector.get(PERMISO, TramitesControlador.prototype.bandeja), ['flujo:aprobar']);
+});
+
+test('solo el aprobador que tiene la tarea abierta puede descargar los anexos de su radicado', async () => {
+  const aprobador: Actor = { ...actor, roles: ['Aprobador'], permisos: new Set(['flujo:aprobar']) };
+  const tareaId = uuid(70);
+  const anexoId = uuid(71);
+  const tarea = {
+    radicadoId: RADICADO, pasoId: PASO_INICIAL, estado: 'PENDIENTE', tramiteEstado: 'EN_CURSO', asignadaA: null as string | null,
+  };
+  const repo = {
+    async tarea(id: string) {
+      return id === tareaId ? tarea : null;
+    },
+    async responsablesDe() {
+      return [{ tipoSujeto: 'USUARIO', sujetoId: aprobador.id }];
+    },
+  } as unknown as RepositorioTramites;
+  const descargas: string[][] = [];
+  const documentos = {
+    async descargarAnexo(radicadoId: string, archivoId: string) {
+      descargas.push([radicadoId, archivoId]);
+      return { flujo: Readable.from([Buffer.from('anexo')]), tipo: 'application/pdf', disposicion: 'attachment; filename="factura.pdf"' };
+    },
+  } as unknown as ClienteDocumentos;
+  const servicio = new ServicioTramites(repo, documentos, {} as any);
+  const controlador = new TramitesControlador(servicio);
+
+  assert.deepEqual(new Reflector().get(PERMISO, controlador.descargarAnexo), ['flujo:aprobar']);
+  assert.equal(await estadoDe(servicio.descargarAnexo(tareaId, anexoId, aprobador)), 403);
+  tarea.estado = 'TOMADA';
+  tarea.asignadaA = uuid(72);
+  assert.equal(await estadoDe(servicio.descargarAnexo(tareaId, anexoId, aprobador)), 403);
+  tarea.asignadaA = aprobador.id;
+  tarea.tramiteEstado = 'FINALIZADO';
+  assert.equal(await estadoDe(servicio.descargarAnexo(tareaId, anexoId, aprobador)), 403);
+  assert.deepEqual(descargas, []);
+
+  tarea.tramiteEstado = 'EN_CURSO';
+  const archivo = await controlador.descargarAnexo(tareaId, anexoId, aprobador);
+  assert.deepEqual(descargas, [[RADICADO, anexoId]]);
+  assert.equal(archivo.getHeaders().type, 'application/pdf');
+  assert.equal(archivo.getHeaders().disposition, 'attachment; filename="factura.pdf"');
+  const partes = [];
+  for await (const parte of archivo.getStream()) partes.push(parte);
+  assert.equal(Buffer.concat(partes).toString(), 'anexo');
 });
 
 test('la guardia deja pasar con uno de los permisos y rechaza sin ninguno', async () => {

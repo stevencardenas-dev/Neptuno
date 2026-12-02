@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import { ErrorApi, conflicto, noEncontrado, noProcesable, prohibido } from '../errores';
 import type { AnexoResumen } from './modelo';
 
@@ -25,6 +26,9 @@ export interface ClienteDocumentos {
   radicado(id: string): Promise<ResumenRadicado>;
   /** HU-065: anexos del radicado para mostrarlos en la tarea. */
   anexos(id: string): Promise<AnexoResumen[]>;
+  descargarAnexo(radicadoId: string, anexoId: string): Promise<{
+    flujo: Readable; tipo?: string; disposicion?: string; tamano?: number;
+  }>;
   validarDestino(id: string, token: string): Promise<void>;
   marcarEstado(id: string, estado: 'EN_TRAMITE' | 'FINALIZADO' | 'RADICADO',
     archivo?: { carpetaId: string | null; nombreFlujo?: string; version: number }): Promise<void>;
@@ -64,6 +68,22 @@ export function crearClienteDocumentos({ url, clave }: { url: string; clave: str
       if (respuesta.status === 404) return [];
       if (!respuesta.ok) return [];
       return (await respuesta.json()) as AnexoResumen[];
+    },
+
+    async descargarAnexo(radicadoId, anexoId) {
+      const respuesta = await llamar(`/radicados/${radicadoId}/anexos/${anexoId}/descarga`);
+      if (!respuesta.ok || !respuesta.body) {
+        await respuesta.body?.cancel();
+        if (respuesta.status === 404) throw noEncontrado('El anexo no está disponible en este radicado.');
+        throw new ErrorApi(502, 'DOCUMENTOS_ERROR', 'No se pudo descargar el anexo del radicado.');
+      }
+      const tamano = respuesta.headers.get('content-length');
+      return {
+        flujo: Readable.fromWeb(respuesta.body),
+        tipo: respuesta.headers.get('content-type') ?? undefined,
+        disposicion: respuesta.headers.get('content-disposition') ?? undefined,
+        tamano: tamano === null ? undefined : Number(tamano),
+      };
     },
 
     async validarDestino(id, token) {

@@ -2,8 +2,9 @@ import { TablaPaginada } from '../components/Paginacion.jsx'
 import { useState } from 'react'
 import Filtros from '../components/Filtros.jsx'
 import { BotonActualizar, Card, KV, Modal, Note, PageHead } from '../components/ui.jsx'
+import { ListaArchivos } from '../components/ArchivosDocumento.jsx'
 import { usePeticion } from '../api/usePeticion.js'
-import { consultarTramite, ejecutarTarea, firmarTarea, liberarTarea, listarBandeja, tomarTarea } from '../api/workflow.js'
+import { consultarTramite, descargarAnexoDeTarea, ejecutarTarea, firmarTarea, liberarTarea, listarBandeja, tomarTarea } from '../api/workflow.js'
 import { listarTiposDocumentales } from '../api/catalogos.js'
 import { formatearFecha, formatearFechaHora, formatearPlazo, etiquetaOrigen } from '../util/formato.js'
 import { useSesion } from '../sesion/SesionProvider.jsx'
@@ -50,7 +51,7 @@ function estadoTarea(tarea) {
     : { tono: 'ambar', texto: 'Tomada por otra persona' }
 }
 
-function AtenderTarea({ tarea, onCerrar, onHecho, puedeFirmar }) {
+function AtenderTarea({ tarea, onCerrar, onHecho, onTomada, puedeFirmar }) {
   const [observacion, setObservacion] = useState('')
   const [enviando, setEnviando] = useState('')
   const [error, setError] = useState(null)
@@ -59,7 +60,7 @@ function AtenderTarea({ tarea, onCerrar, onHecho, puedeFirmar }) {
   const detalle = usePeticion(() => consultarTramite(tarea.tramiteId), [tarea.tramiteId])
 
   const tramite = detalle.datos
-  const abierta = tramite?.tareaAbierta
+  const abierta = tramite?.tareaAbierta?.id === tarea.id ? tramite.tareaAbierta : null
   const { puede } = useSesion()
   const acciones = (abierta?.acciones ?? tarea.acciones ?? []).filter((accion) =>
     !['DEVOLVER', 'CANCELAR'].includes(accion.accion) || puede('flujo:rechazar'),
@@ -88,7 +89,8 @@ function AtenderTarea({ tarea, onCerrar, onHecho, puedeFirmar }) {
     setError(null)
     try {
       await tomarTarea(tarea.id)
-      onHecho()
+      detalle.recargar()
+      onTomada()
     } catch (fallo) {
       setError(fallo)
     } finally {
@@ -130,7 +132,7 @@ function AtenderTarea({ tarea, onCerrar, onHecho, puedeFirmar }) {
   const bloqueaFirma = exigeFirma && !yaFirmada
 
   const tonoPlazo = plazo(tarea)
-  const estado = estadoTarea(tarea)
+  const estado = estadoTarea(abierta ?? tarea)
 
   if (pendiente) return (
     <Modal open title={pendiente.accion === 'DEVOLVER' ? 'Devolver para corrección' : 'Cancelar el trámite'} onClose={() => setPendiente(null)} footer={[
@@ -222,13 +224,11 @@ function AtenderTarea({ tarea, onCerrar, onHecho, puedeFirmar }) {
           {tramite.anexos?.length ? (
             <div className="dato">
               <span className="k">Anexos del radicado</span>
-              <ul>
-                {tramite.anexos.map((anexo) => (
-                  <li key={anexo.id}>
-                    {anexo.nombreOriginal} · {Math.ceil(anexo.tamanoBytes / 1024)} KB · {anexo.procedencia}
-                  </li>
-                ))}
-              </ul>
+              <ListaArchivos
+                consulta={{ datos: tramite.anexos }}
+                mostrarProcedencia
+                descargar={tomadaPorMi ? (anexoId) => descargarAnexoDeTarea(tarea.id, anexoId) : undefined}
+              />
             </div>
           ) : null}
 
@@ -485,6 +485,7 @@ export default function Bandeja() {
           tarea={atendiendo}
           puedeFirmar={puede('firma:aplicar')}
           onCerrar={() => setAtendiendo(null)}
+          onTomada={bandeja.recargar}
           onHecho={() => { setAtendiendo(null); bandeja.recargar() }}
         />
       ) : null}
